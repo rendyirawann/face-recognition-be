@@ -303,8 +303,11 @@
          */
         const AMBANG_ASLI = 0.5;
         const skorAsli = [];
-        if (window.JargonAntiSpoof) {
-            JargonAntiSpoof.load().catch(function (e) { console.warn('Anti-spoof tidak aktif:', e); });
+        // Dimuat SETELAH model wajah (lihat init) — Safari gagal bila keduanya bersamaan.
+        function muatAntiSpoof() {
+            if (window.JargonAntiSpoof) {
+                JargonAntiSpoof.load().catch(function (e) { console.warn('Anti-spoof tidak aktif:', e); });
+            }
         }
         function antiSpoofAktif() { return !!(window.JargonAntiSpoof && JargonAntiSpoof.ready); }
         function rataSkorAsli() {
@@ -500,6 +503,7 @@
             setStatus('Memuat model wajah (~7 MB, sekali saja)...', null);
             try {
                 await JargonFace.load(MODEL_BASE);
+                muatAntiSpoof();
                 el('btnStart').disabled = false;
                 setStatus('Siap. Tekan "Mulai Absensi".', 'ok');
             } catch (e) {
