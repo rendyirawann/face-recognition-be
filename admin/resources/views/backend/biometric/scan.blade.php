@@ -252,6 +252,9 @@
 @push('scripts')
     <script src="{{ asset('assets/vendor/face-api/face-api.min.js') }}"></script>
     <script src="{{ asset('assets/js/jargon-face.js') }}?v={{ filemtime(public_path('assets/js/jargon-face.js')) }}"></script>
+    <meta name="jargon-assets" content="{{ rtrim(asset('assets'), '/') }}">
+    <script src="{{ asset('assets/vendor/onnxruntime/ort.wasm.min.js') }}"></script>
+    <script src="{{ asset('assets/js/jargon-antispoof.js') }}?v={{ filemtime(public_path('assets/js/jargon-antispoof.js')) }}"></script>
     <script>
     (function () {
         'use strict';
@@ -287,6 +290,27 @@
          * membuat FACE_MIN_LIVENESS tidak berarti sebagai pengaman.
          */
         const LIVENESS_LULUS = 0.9;
+
+        /**
+         * Anti-spoof pasif (MiniFASNetV2). Skor "asli" dirata-rata dari
+         * beberapa frame hadap-depan yang sama dengan penahan kestabilan, lalu
+         * dikirim sebagai liveness_score. Di bawah AMBANG_ASLI absensi tidak
+         * dikirim. Siswa TIDAK perlu menoleh.
+         *
+         * Bila model gagal dimuat (perangkat sangat lama / WASM diblokir),
+         * halaman tetap jalan dengan LIVENESS_LULUS seperti sebelumnya dan
+         * peringatan muncul di konsol — absensi tidak berhenti total.
+         */
+        const AMBANG_ASLI = 0.5;
+        const skorAsli = [];
+        if (window.JargonAntiSpoof) {
+            JargonAntiSpoof.load().catch(function (e) { console.warn('Anti-spoof tidak aktif:', e); });
+        }
+        function antiSpoofAktif() { return !!(window.JargonAntiSpoof && JargonAntiSpoof.ready); }
+        function rataSkorAsli() {
+            if (!skorAsli.length) return 0;
+            return skorAsli.reduce(function (a, b) { return a + b; }, 0) / skorAsli.length;
+        }
 
         const el = (id) => document.getElementById(id);
         let device = null, stream = null, timer = null, busy = false, count = 0;
@@ -582,12 +606,33 @@
 
                 if (!cocok) {
                     streak.reset();
+                    skorAsli.length = 0;
                     el('bigHint').textContent = 'Hadap lurus ke kamera';
                     setStatus('Terdeteksi ' + JargonFace.poseLabel(r.pose) + '.', 'warn');
                     return;
                 }
 
+                // Nilai keaslian wajah pada setiap frame yang sudah tepat
+                // menghadap depan; disimpan 5 terakhir.
+                if (antiSpoofAktif()) {
+                    skorAsli.push(await JargonAntiSpoof.score(el('video'), r.box));
+                    if (skorAsli.length > 5) skorAsli.shift();
+                }
+
                 if (!streak.push(r.pose)) return;
+
+                let liveness = LIVENESS_LULUS;
+                if (antiSpoofAktif()) {
+                    liveness = rataSkorAsli();
+                    if (liveness < AMBANG_ASLI) {
+                        streak.reset();
+                        skorAsli.length = 0;
+                        el('bigHint').textContent = 'Wajah tidak terverifikasi';
+                        setStatus('Gunakan wajah asli, bukan foto atau layar. Pastikan cahaya cukup. (skor '
+                            + liveness.toFixed(2) + ')', 'warn');
+                        return;
+                    }
+                }
 
                 // fase === 'balik' dan sudah stabil menghadap depan.
                 //
@@ -602,7 +647,8 @@
                     return;
                 }
 
-                await send(r.descriptor);
+                await send(r.descriptor, liveness);
+                skorAsli.length = 0;
                 fase = 'tunggu_kosong';
                 streak.reset();
                 gambarLangkah();
@@ -610,6 +656,7 @@
                 const soft = ['no_face', 'many_faces', 'too_far'];
                 if (e && soft.indexOf(e.code) >= 0) {
                     streak.reset();
+                    skorAsli.length = 0;
                     el('poseNow').textContent = '-';
 
                     // Wajah menghilang = orang berikutnya. Tantangan diundi
@@ -628,7 +675,7 @@
             }
         }
 
-        async function send(descriptor) {
+        async function send(descriptor, liveness) {
             setStatus('Mengirim...', null);
             const res = await fetch(API + '/v1/kiosk/recognize', {
                 method: 'POST',
@@ -640,7 +687,7 @@
                 body: JSON.stringify({
                     embedding: descriptor,
                     model_version: MODEL_VER,
-                    liveness_score: LIVENESS_LULUS,
+                    liveness_score: (typeof liveness === 'number' ? liveness : LIVENESS_LULUS),
                     client_time: new Date().toISOString(),
                     nonce: JargonFace.nonce(),
                     classroom_id: device.classroom_id || null
