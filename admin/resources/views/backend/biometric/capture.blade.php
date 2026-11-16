@@ -573,12 +573,18 @@
                 // penuh membuat body JSON melewati batas WAF 128 KB dan ditolak 400.
                 // Descriptor dihitung dari video asli, jadi akurasi tidak terpengaruh.
                 const src = grabFrame();
-                const skala = Math.min(1, 400 / Math.max(src.width, src.height));
+                // Tiap foto dijaga <= ~30 KB base64 supaya tiga foto + embedding selalu
+                // jauh di bawah 128 KB (dulu 400 px/0.7 kadang lolos, kadang 400).
+                const skala = Math.min(1, 320 / Math.max(src.width, src.height));
                 const kecil = document.createElement('canvas');
                 kecil.width = Math.round(src.width * skala);
                 kecil.height = Math.round(src.height * skala);
                 kecil.getContext('2d').drawImage(src, 0, 0, kecil.width, kecil.height);
-                const jpeg = kecil.toDataURL('image/jpeg', 0.7);
+                let mutu = 0.65, jpeg = kecil.toDataURL('image/jpeg', mutu);
+                while (jpeg.length > 30000 && mutu > 0.3) {
+                    mutu -= 0.1;
+                    jpeg = kecil.toDataURL('image/jpeg', mutu);
+                }
                 terkumpul[pose] = {
                     pose: pose,
                     image_base64: jpeg.split(',')[1],
