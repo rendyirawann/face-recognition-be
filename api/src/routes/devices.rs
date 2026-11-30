@@ -155,12 +155,38 @@ pub async fn create(
     }
     // Tablet di dalam kelas harus tahu kelas mana, agar daftar siswa yang
     // diunduh terbatas dan arah scan bisa mengikuti aturan kelas itu.
-    if body.placement == "classroom" && body.classroom_id.is_none() {
+    // Gerbang/kantor/mobile melayani semua kelas; hanya tablet kelas yang
+    // dibatasi, dan ia boleh melayani lebih dari satu kelas (migrasi 0031).
+    let kelas: Vec<Uuid> = if body.placement == "classroom" {
+        let mut v = body.classroom_ids.clone().unwrap_or_default();
+        if let Some(c) = body.classroom_id {
+            if !v.contains(&c) {
+                v.push(c);
+            }
+        }
+        v
+    } else {
+        Vec::new()
+    };
+    if body.placement == "classroom" && kelas.is_empty() {
         return Err(ApiError::field(
-            "classroom_id",
+            "classroom_ids",
             "perangkat di dalam kelas wajib menyebutkan kelasnya",
         ));
     }
+    if !kelas.is_empty() {
+        let (n,): (i64,) = sqlx::query_as(
+            "SELECT COUNT(*) FROM classrooms WHERE id = ANY($1) AND school_id = $2",
+        )
+        .bind(&kelas)
+        .bind(school_id)
+        .fetch_one(&state.db)
+        .await?;
+        if n as usize != kelas.len() {
+            return Err(ApiError::field("classroom_ids", "kelas tidak ditemukan di sekolah ini"));
+        }
+    }
+    let kelas_tunggal = if kelas.len() == 1 { Some(kelas[0]) } else { None };
 
     let (pairing_code, expires_at) = new_pairing_code();
 
@@ -168,8 +194,8 @@ pub async fn create(
         r#"
         INSERT INTO devices (
             school_id, code, name, placement, classroom_id, mode,
-            pairing_code, pairing_expires_at
-        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+            pairing_code, pairing_expires_at, classroom_ids
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
         RETURNING id
         "#,
     )
@@ -177,10 +203,11 @@ pub async fn create(
     .bind(body.code.trim().to_uppercase())
     .bind(body.name.trim())
     .bind(&body.placement)
-    .bind(body.classroom_id)
+    .bind(kelas_tunggal)
     .bind(&body.mode)
     .bind(&pairing_code)
     .bind(expires_at)
+    .bind(&kelas)
     .fetch_one(&state.db)
     .await?;
 
@@ -239,6 +266,7 @@ pub async fn update(
             classroom_id = COALESCE($4, classroom_id),
             mode         = COALESCE($5, mode),
             is_active    = COALESCE($6, is_active),
+            classroom_ids = COALESCE($7, classroom_ids),
             updated_at   = NOW()
         WHERE id = $1 AND deleted_at IS NULL
         "#,
@@ -249,6 +277,7 @@ pub async fn update(
     .bind(body.classroom_id)
     .bind(body.mode.as_deref())
     .bind(body.is_active)
+    .bind(body.classroom_ids.as_ref())
     .execute(&state.db)
     .await?;
 

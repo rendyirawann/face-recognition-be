@@ -65,6 +65,9 @@ pub struct CreateDeviceRequest {
     #[serde(default = "default_placement")]
     pub placement: String,
     pub classroom_id: Option<Uuid>,
+    /// Beberapa kelas untuk satu tablet kelas. Diabaikan bila penempatan
+    /// bukan `classroom` (gerbang/kantor/mobile = semua kelas).
+    pub classroom_ids: Option<Vec<Uuid>>,
     #[serde(default = "default_mode")]
     pub mode: String,
 }
@@ -82,6 +85,7 @@ pub struct UpdateDeviceRequest {
     pub name: Option<String>,
     pub placement: Option<String>,
     pub classroom_id: Option<Uuid>,
+    pub classroom_ids: Option<Vec<Uuid>>,
     pub mode: Option<String>,
     pub is_active: Option<bool>,
 }
@@ -237,6 +241,7 @@ mod tests {
             placement: "gate".into(),
             mode: "auto".into(),
             classroom_id: None,
+            classroom_ids: None,
         };
         assert!(r.validate().is_err());
     }

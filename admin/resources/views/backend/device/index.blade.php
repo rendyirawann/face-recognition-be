@@ -51,9 +51,7 @@
                                 <td class="fs-8">{{ $d->school->name ?? '-' }}</td>
                                 <td class="fs-8">
                                     {{ $d->placement_label }}
-                                    @if ($d->classroom)
-                                        <span class="text-muted fs-9 d-block">{{ $d->classroom->name }}</span>
-                                    @endif
+                                    <span class="text-muted fs-9 d-block">{{ $d->kelas_label }}</span>
                                 </td>
                                 <td class="fs-8">{{ $d->mode_label }}</td>
                                 <td class="fs-8">
@@ -122,8 +120,8 @@
                                                 </div>
                                                 <div class="mb-3">
                                                     <label class="form-label required">Penempatan</label>
-                                                    <select name="placement" class="form-select" required>
-                                                        @foreach ($placements as $p)
+                                                    <select name="placement" class="form-select jg-penempatan" required>
+                                                        @foreach (array_unique([...\App\Models\Device::PLACEMENTS_FORM, $d->placement]) as $p)
                                                             <option value="{{ $p }}" {{ $d->placement === $p ? 'selected' : '' }}>
                                                                 {{ match ($p) {
                                                                     'gate' => 'Gerbang',
@@ -135,16 +133,13 @@
                                                         @endforeach
                                                     </select>
                                                 </div>
-                                                <div class="mb-3">
-                                                    <label class="form-label">Kelas (untuk tablet di kelas)</label>
-                                                    <select name="classroom_id" class="form-select">
-                                                        <option value="">-</option>
-                                                        @foreach ($classrooms as $c)
-                                                            <option value="{{ $c->id }}" {{ $d->classroom_id === $c->id ? 'selected' : '' }}>
-                                                                {{ $c->name }}
-                                                            </option>
-                                                        @endforeach
-                                                    </select>
+                                                <div class="mb-3 jg-kelas-wrap">
+                                                    <label class="form-label required">Kelas yang dilayani</label>
+                                                    <select name="classroom_ids[]" class="form-select jg-kelas" multiple
+                                                            data-school="{{ $d->school_id }}"
+                                                            data-terpilih="{{ implode(',', $d->kelasIds()) }}"
+                                                            data-placeholder="Pilih satu kelas atau lebih"></select>
+                                                    <div class="text-muted fs-8 mt-1">Tablet hanya mencatat siswa dari kelas-kelas ini.</div>
                                                 </div>
                                                 <div class="mb-3">
                                                     <label class="form-label required">Mode</label>
@@ -201,7 +196,8 @@
 
                         <div class="mb-3">
                             <label class="form-label required">Sekolah</label>
-                            <select name="school_id" class="form-select" required>
+                            <select name="school_id" id="jgSekolahBaru" class="form-select" required
+                                    data-placeholder="Ketik nama sekolah atau NPSN">
                                 <option value="">Pilih sekolah</option>
                                 @foreach ($schools->isEmpty() ? \App\Support\Tenant::selectableSchools() : $schools as $s)
                                     <option value="{{ $s->id }}" {{ $schoolId === $s->id ? 'selected' : '' }}>{{ $s->name }}</option>
@@ -223,11 +219,10 @@
                         <div class="row g-3 mb-3">
                             <div class="col-6">
                                 <label class="form-label required">Penempatan</label>
-                                <select name="placement" class="form-select" required>
+                                <select name="placement" class="form-select jg-penempatan" required>
                                     <option value="gate">Gerbang</option>
                                     <option value="classroom">Ruang Kelas</option>
                                     <option value="office">Kantor</option>
-                                    <option value="mobile">Mobile</option>
                                 </select>
                             </div>
                             <div class="col-6">
@@ -240,14 +235,15 @@
                                 </select>
                             </div>
                         </div>
-                        <div class="mb-0">
-                            <label class="form-label">Kelas (wajib bila penempatan = ruang kelas)</label>
-                            <select name="classroom_id" class="form-select">
-                                <option value="">-</option>
-                                @foreach ($classrooms as $c)
-                                    <option value="{{ $c->id }}">{{ $c->name }}</option>
-                                @endforeach
-                            </select>
+                        <div class="mb-0 jg-kelas-wrap">
+                            <label class="form-label required">Kelas yang dilayani</label>
+                            <select name="classroom_ids[]" class="form-select jg-kelas" multiple
+                                    data-school="{{ $schoolId }}" data-terpilih=""
+                                    data-placeholder="Pilih satu kelas atau lebih"></select>
+                            <div class="text-muted fs-8 mt-1">Bisa lebih dari satu, mis. tablet lab yang dipakai bergantian.</div>
+                        </div>
+                        <div class="text-muted fs-8 mt-2 jg-semua-kelas">
+                            Gerbang dan kantor melayani <strong>semua kelas</strong>.
                         </div>
                     </div>
                     <div class="modal-footer">
@@ -259,3 +255,59 @@
         </div>
     @endcan
 @endsection
+
+@push('scripts')
+<script>
+(function ($) {
+    'use strict';
+    const URL_KELAS = @json(route('devices.classrooms'));
+
+    // Isi pilihan kelas untuk satu sekolah, lalu pilih yang tersimpan.
+    function muatKelas($sel, schoolId) {
+        $sel.empty();
+        if (!schoolId) { $sel.trigger('change'); return; }
+        const terpilih = String($sel.data('terpilih') || '').split(',').filter(Boolean);
+        $.getJSON(URL_KELAS, { school_id: schoolId }).done(function (rows) {
+            rows.forEach(function (r) {
+                $sel.append(new Option(r.text, r.id, false, terpilih.indexOf(r.id) >= 0));
+            });
+            $sel.trigger('change');
+        });
+    }
+
+    // Kelas hanya untuk penempatan "Ruang Kelas"; gerbang/kantor = semua kelas.
+    function aturTampilan($form) {
+        const kelas = $form.find('.jg-penempatan').val() === 'classroom';
+        $form.find('.jg-kelas-wrap').toggle(kelas);
+        $form.find('.jg-semua-kelas').toggle(!kelas);
+        $form.find('.jg-kelas').prop('required', kelas);
+    }
+
+    $('.modal form').each(function () {
+        const $form = $(this);
+        const $modal = $form.closest('.modal');
+        const $kelas = $form.find('.jg-kelas');
+        if (!$kelas.length) return;
+
+        $kelas.select2({ dropdownParent: $modal, width: '100%', closeOnSelect: false });
+        $form.find('.jg-penempatan').on('change', function () { aturTampilan($form); });
+        aturTampilan($form);
+
+        // Dimuat saat modal dibuka, bukan saat halaman dimuat: halaman bisa
+        // memuat puluhan perangkat, dan kebanyakan modalnya tidak pernah dibuka.
+        $modal.one('shown.bs.modal', function () { muatKelas($kelas, $kelas.data('school')); });
+    });
+
+    // Sekolah di modal tambah: bisa dicari, dan mengganti daftar kelasnya.
+    const $sekolah = $('#jgSekolahBaru');
+    if ($sekolah.length) {
+        $sekolah.select2({ dropdownParent: $('#modalDevice'), width: '100%' });
+        $sekolah.on('change', function () {
+            const $kelas = $('#modalDevice .jg-kelas');
+            $kelas.data('terpilih', '');
+            muatKelas($kelas, this.value);
+        });
+    }
+})(jQuery);
+</script>
+@endpush

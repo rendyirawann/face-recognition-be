@@ -48,6 +48,13 @@ class Device extends Model
 
     public const PLACEMENTS = ['gate', 'classroom', 'office', 'mobile'];
 
+    /**
+     * Pilihan penempatan di formulir. `mobile` tidak ditawarkan lagi:
+     * kios sekarang tablet yang dipasang di tempat, dan absen PKL memakai
+     * aplikasi siswa. Perangkat lama bertipe mobile tetap sah.
+     */
+    public const PLACEMENTS_FORM = ['gate', 'classroom', 'office'];
+
     public const MODES = ['auto', 'check_in', 'check_out', 'enroll'];
 
     /** Ambang perangkat dianggap offline (menit). Sama dengan nilai di API. */
@@ -56,6 +63,30 @@ class Device extends Model
     public function classroom(): BelongsTo
     {
         return $this->belongsTo(Classroom::class);
+    }
+
+    /**
+     * Kelas yang dilayani tablet (kolom uuid[] `classroom_ids`, migrasi 0031).
+     * Kosong berarti semua kelas.
+     *
+     * @return list<string>
+     */
+    public function kelasIds(): array
+    {
+        $raw = trim((string) ($this->attributes['classroom_ids'] ?? ''), '{}');
+
+        return $raw === '' ? [] : array_values(array_filter(explode(',', $raw)));
+    }
+
+    /** Nama kelas yang dilayani, untuk tabel; "Semua kelas" bila kosong. */
+    public function getKelasLabelAttribute(): string
+    {
+        $ids = $this->kelasIds();
+        if ($ids === []) {
+            return 'Semua kelas';
+        }
+
+        return Classroom::whereIn('id', $ids)->orderBy('name')->pluck('name')->implode(', ');
     }
 
     public function scopeOnline(Builder $query): Builder

@@ -9,7 +9,7 @@
             <h2 class="fw-bold text-gray-900 mb-1">{{ $device->code }}</h2>
             <span class="text-muted fs-7">
                 {{ $device->name }} &middot; {{ $device->school->name ?? '-' }} &middot;
-                {{ $device->placement_label }}{{ $device->classroom ? ' ('.$device->classroom->name.')' : '' }}
+                {{ $device->placement_label }} ({{ $device->kelas_label }})
             </span>
         </div>
         <div class="d-flex gap-2">

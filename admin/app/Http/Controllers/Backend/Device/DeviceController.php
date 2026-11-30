@@ -8,7 +8,9 @@ use App\Models\Device;
 use App\Services\AbsensiApi;
 use App\Support\Tenant;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\View\View;
@@ -26,7 +28,7 @@ class DeviceController extends Controller implements HasMiddleware
     {
         return [
             'auth',
-            new Middleware('can:view_device', only: ['index', 'show']),
+            new Middleware('can:view_device', only: ['index', 'show', 'classrooms']),
             new Middleware('can:create_device', only: ['store']),
             new Middleware('can:update_device', only: ['update', 'revoke']),
             new Middleware('can:pair_device', only: ['pairingCode']),
@@ -65,8 +67,9 @@ class DeviceController extends Controller implements HasMiddleware
             'school_id' => ['required', 'exists:schools,id'],
             'code' => ['required', 'string', 'min:3', 'max:40', 'unique:devices,code'],
             'name' => ['required', 'string', 'min:3', 'max:120'],
-            'placement' => ['required', 'in:'.implode(',', Device::PLACEMENTS)],
-            'classroom_id' => ['nullable', 'exists:classrooms,id'],
+            'placement' => ['required', 'in:'.implode(',', Device::PLACEMENTS_FORM)],
+            'classroom_ids' => ['nullable', 'array'],
+            'classroom_ids.*' => ['uuid', 'exists:classrooms,id'],
             'mode' => ['required', 'in:'.implode(',', Device::MODES)],
         ], [], [
             'code' => 'kode perangkat',
@@ -77,9 +80,14 @@ class DeviceController extends Controller implements HasMiddleware
 
         // Tablet di dalam kelas harus tahu kelasnya: daftar siswa yang
         // diunduh dibatasi ke kelas itu, dan arah scan mengikuti aturannya.
-        if ($data['placement'] === 'classroom' && empty($data['classroom_id'])) {
+        // Gerbang dan kantor melayani semua kelas; hanya tablet kelas yang
+        // memilih kelas, dan boleh lebih dari satu.
+        $data['classroom_ids'] = $data['placement'] === 'classroom'
+            ? array_values(array_unique($data['classroom_ids'] ?? []))
+            : [];
+        if ($data['placement'] === 'classroom' && $data['classroom_ids'] === []) {
             return back()->withInput()->withErrors([
-                'classroom_id' => 'Perangkat di dalam kelas wajib menyebutkan kelasnya.',
+                'classroom_ids' => 'Tablet di ruang kelas wajib memilih minimal satu kelas.',
             ]);
         }
 
@@ -108,20 +116,38 @@ class DeviceController extends Controller implements HasMiddleware
 
         $data = $request->validate([
             'name' => ['required', 'string', 'min:3', 'max:120'],
-            'placement' => ['required', 'in:'.implode(',', Device::PLACEMENTS)],
-            'classroom_id' => ['nullable', 'exists:classrooms,id'],
+            // Penempatan lama (mis. mobile) tetap boleh dipertahankan.
+            'placement' => ['required', 'in:'.implode(',', array_unique([...Device::PLACEMENTS_FORM, $device->placement]))],
+            'classroom_ids' => ['nullable', 'array'],
+            'classroom_ids.*' => ['uuid', 'exists:classrooms,id'],
             'mode' => ['required', 'in:'.implode(',', Device::MODES)],
             'is_active' => ['nullable', 'boolean'],
         ]);
 
-        if ($data['placement'] === 'classroom' && empty($data['classroom_id'])) {
+        $kelas = $data['placement'] === 'classroom'
+            ? array_values(array_unique($data['classroom_ids'] ?? []))
+            : [];
+        if ($data['placement'] === 'classroom' && $kelas === []) {
             return back()->withErrors([
-                'classroom_id' => 'Perangkat di dalam kelas wajib menyebutkan kelasnya.',
+                'classroom_ids' => 'Tablet di ruang kelas wajib memilih minimal satu kelas.',
             ]);
         }
+        $jumlahSah = Classroom::whereIn('id', $kelas)->where('school_id', $device->school_id)->count();
+        if ($jumlahSah !== count($kelas)) {
+            return back()->withErrors(['classroom_ids' => 'Ada kelas yang bukan milik sekolah perangkat ini.']);
+        }
 
-        $data['is_active'] = (bool) ($data['is_active'] ?? false);
-        $device->update($data);
+        $device->update([
+            'name' => $data['name'],
+            'placement' => $data['placement'],
+            'mode' => $data['mode'],
+            'is_active' => (bool) ($data['is_active'] ?? false),
+            // Kolom lama: terisi hanya bila tepat satu kelas (lihat migrasi 0031).
+            'classroom_id' => count($kelas) === 1 ? $kelas[0] : null,
+        ]);
+        // uuid[] ditulis sebagai literal array PostgreSQL.
+        DB::table('devices')->where('id', $device->id)
+            ->update(['classroom_ids' => '{'.implode(',', $kelas).'}']);
 
         return back()->with('success', "Perangkat {$device->code} diperbarui.");
     }
@@ -201,6 +227,16 @@ class DeviceController extends Controller implements HasMiddleware
         $device->delete();
 
         return back()->with('success', "Perangkat {$code} dihapus dan tokennya dicabut.");
+    }
+
+    /** Daftar kelas aktif satu sekolah, untuk pilihan kelas di formulir. */
+    public function classrooms(Request $request): JsonResponse
+    {
+        $schoolId = (string) $request->query('school_id');
+        Tenant::authorizeSchool($schoolId);
+
+        return response()->json($this->classroomOptions($schoolId)
+            ->map(fn ($c) => ['id' => $c->id, 'text' => $c->name])->values());
     }
 
     private function classroomOptions(?string $schoolId)
