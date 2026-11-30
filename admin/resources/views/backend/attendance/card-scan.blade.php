@@ -75,7 +75,10 @@
                     <table class="table table-row-dashed fs-7 mb-0"><tbody id="riwayat"></tbody></table>
                 </div>
             </div>
-            <div class="text-muted fs-8 mt-4" id="infoPerangkat"></div>
+            <div class="d-flex align-items-center justify-content-between gap-3 mt-4">
+                <div class="text-muted fs-8" id="infoPerangkat"></div>
+                <button type="button" id="btnLepas" class="btn btn-sm btn-light text-nowrap">Lepas Perangkat</button>
+            </div>
         </div>
     </div>
 @endsection
@@ -169,6 +172,18 @@
             el('kodeManual').focus();
         }
     }
+
+    // --- Lepas pairing ---
+    // Sama dengan tombol di Absensi Wajah: hanya melepas tablet INI (kunci
+    // yang sama, jadi kedua halaman ikut terlepas). Token di server tetap
+    // berlaku sampai admin menekan Cabut di menu Perangkat Tablet.
+    el('btnLepas').addEventListener('click', async function () {
+        if (!confirm('Lepas perangkat ini? Absensi Wajah dan Absensi Kartu di tablet ini berhenti, dan perlu kode pairing baru untuk memakainya lagi.')) return;
+        try { if (qr && qr.isScanning) await qr.stop(); } catch (e) { /* abaikan */ }
+        try { localStorage.removeItem(STORE_KEY); } catch (e) { /* abaikan */ }
+        el('panelScan').classList.add('d-none');
+        el('belumPair').classList.remove('d-none');
+    });
 
     // --- Scanner keyboard / ketik manual ---
     el('formManual').addEventListener('submit', function (ev) { ev.preventDefault(); kirim(el('kodeManual').value); });
