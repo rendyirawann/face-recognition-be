@@ -198,6 +198,7 @@ Route::middleware(['auth', 'forbid-banned-user'])->group(function () {
 
     // --- Perangkat tablet ---
     Route::get('/admin/devices', [DeviceController::class, 'index'])->name('devices.index');
+    Route::get('/admin/devices/classrooms', [DeviceController::class, 'classrooms'])->name('devices.classrooms');
     Route::post('/admin/devices', [DeviceController::class, 'store'])->name('devices.store');
     Route::get('/admin/devices/{device}', [DeviceController::class, 'show'])->name('devices.show')->whereUuid('device');
     Route::put('/admin/devices/{device}', [DeviceController::class, 'update'])->name('devices.update')->whereUuid('device');

@@ -266,6 +266,8 @@ pub struct AuthDevice {
     pub mode: String,
     pub placement: String,
     pub classroom_id: Option<Uuid>,
+    /// Kelas yang dilayani tablet ini. Kosong = semua kelas.
+    pub classroom_ids: Vec<Uuid>,
     pub hmac_secret: Option<Vec<u8>>,
 }
 

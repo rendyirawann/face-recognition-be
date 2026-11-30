@@ -447,6 +447,31 @@ async fn record(
     direction_req: Option<ScanDirection>,
     scan: ScanInfo,
 ) -> ApiResult<Outcome> {
+    // Tablet kelas hanya mencatat siswa dari kelas-kelasnya. Wajah dan
+    // kartu dikenali se-sekolah, jadi tanpa pemeriksaan ini siswa kelas
+    // lain bisa absen di tablet yang bukan untuknya.
+    if !device.classroom_ids.is_empty()
+        && !student
+            .classroom_id
+            .map(|c| device.classroom_ids.contains(&c))
+            .unwrap_or(false)
+    {
+        return Ok(Outcome {
+            action: RecognizeAction::Rejected,
+            message: format!(
+                "{} bukan siswa kelas tablet ini. Absen di tablet kelasnya atau gerbang.",
+                student.full_name
+            ),
+            student: Some(student),
+            attendance: None,
+            similarity: scan.similarity,
+            margin: scan.margin,
+            candidates_scanned: scan.candidates,
+            reason: Some("wrong_classroom"),
+            event_type: "rejected",
+        });
+    }
+
     let existing = load_today_attendance(state, today, student.id).await?;
     let already_checked_in = existing
         .as_ref()

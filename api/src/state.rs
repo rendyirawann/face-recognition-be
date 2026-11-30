@@ -129,11 +129,12 @@ impl AppState {
             }
         }
 
-        let row: Option<(Uuid, Uuid, String, String, String, String, Option<Uuid>, Option<Vec<u8>>)> =
+        #[allow(clippy::type_complexity)]
+        let row: Option<(Uuid, Uuid, String, String, String, String, Option<Uuid>, Vec<Uuid>, Option<Vec<u8>>)> =
             sqlx::query_as(
                 r#"
                 SELECT d.id, d.school_id, d.code, d.name, d.mode, d.placement,
-                       d.classroom_id, d.hmac_secret
+                       d.classroom_id, d.classroom_ids, d.hmac_secret
                 FROM devices d
                 JOIN schools s ON s.id = d.school_id
                 WHERE d.token_hash = $1
@@ -148,7 +149,7 @@ impl AppState {
             .fetch_optional(&self.db)
             .await?;
 
-        let (id, school_id, code, name, mode, placement, classroom_id, hmac_secret) = row
+        let (id, school_id, code, name, mode, placement, classroom_id, classroom_ids, hmac_secret) = row
             .ok_or_else(|| {
                 ApiError::Unauthorized("token perangkat tidak dikenal atau sudah dicabut".into())
             })?;
@@ -161,6 +162,7 @@ impl AppState {
             mode,
             placement,
             classroom_id,
+            classroom_ids,
             hmac_secret,
         };
         self.device_cache.insert(hash, (device.clone(), Instant::now()));

@@ -210,12 +210,12 @@ pub async fn roster(
           AND s.deleted_at IS NULL
           AND s.status = 'aktif'
           -- Tablet di dalam kelas hanya menerima daftar kelasnya sendiri.
-          AND ($2::uuid IS NULL OR s.current_classroom_id = $2)
+          AND (cardinality($2::uuid[]) = 0 OR s.current_classroom_id = ANY($2))
         ORDER BY c.name NULLS LAST, s.full_name
         "#,
     )
     .bind(device.school_id)
-    .bind(device.classroom_id)
+    .bind(&device.classroom_ids)
     .fetch_all(&state.db)
     .await?;
 
