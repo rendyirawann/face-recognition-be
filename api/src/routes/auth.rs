@@ -541,7 +541,7 @@ async fn load_linked_students(
     let rows: Vec<LinkedStudent> = sqlx::query_as(
         r#"
         -- Akun siswa: dirinya sendiri.
-        SELECT st.id, st.full_name, st.nisn, st.nis, st.school_id,
+        SELECT st.id, st.full_name, st.nisn, st.nis, st.card_code, st.school_id,
                sc.name AS school_name, c.name AS classroom_name,
                'diri_sendiri'::text AS relation
         FROM students st
@@ -552,7 +552,7 @@ async fn load_linked_students(
         UNION
 
         -- Akun orang tua: anak-anak yang diwalinya.
-        SELECT st.id, st.full_name, st.nisn, st.nis, st.school_id,
+        SELECT st.id, st.full_name, st.nisn, st.nis, st.card_code, st.school_id,
                sc.name AS school_name, c.name AS classroom_name,
                g.relation
         FROM student_guardians g

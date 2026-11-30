@@ -142,6 +142,10 @@ pub struct LinkedStudent {
     pub full_name: String,
     pub nisn: Option<String>,
     pub nis: Option<String>,
+    /// Isi QR/barcode kartu siswa (migrasi 0030). Ditampilkan di menu
+    /// Kartu Saya agar siswa bisa absen dengan layar ponselnya bila
+    /// kartunya tertinggal. Orang tua ikut menerimanya untuk anaknya.
+    pub card_code: Option<String>,
     pub school_id: Uuid,
     pub school_name: String,
     pub classroom_name: Option<String>,
