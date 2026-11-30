@@ -2,36 +2,30 @@
 @section('title', 'Absensi Kartu')
 
 @section('content')
-    {{-- Mode kios, sama seperti Absensi Wajah: tanpa navbar/sidebar. --}}
+    <div class="jg-kios">
+    @include('backend.partials._kios_tema', ['aktif' => 'kartu'])
+
     @push('stylesheets')
         <style>
-            #kt_header, #kt_app_sidebar, #kt_sidebar_overlay, .footer, #kt_footer { display: none !important; }
-            #kt_content_container { padding: 0 !important; }
-            .content { padding: 10px !important; }
-            .header-fixed[data-kt-sticky-header="on"] .wrapper { padding-top: 0 !important; }
-            .jg-kios-keluar { position: fixed; right: 12px; bottom: 12px; z-index: 1050; opacity: .3; }
-            .jg-kios-keluar:hover, .jg-kios-keluar:focus { opacity: 1; }
+            #reader { width: 100%; border-radius: 20px; overflow: hidden; background: #050b14; min-height: 240px;
+                      box-shadow: 0 0 0 1px var(--k-garis), 0 20px 50px rgba(0,0,0,.45); }
+            #reader video { width: 100% !important; max-height: min(58vh, 520px); object-fit: cover; display: block; }
+            #reader img[alt="Info icon"], #reader__dashboard_section_csr span { display: none !important; }
 
-            #reader { width: 100%; max-width: 560px; margin: 0 auto; border-radius: 10px; overflow: hidden; background: #0e1526; min-height: 260px; }
-            #reader video { border-radius: 10px; }
-            .hasil { border-radius: 12px; padding: 22px; text-align: center; transition: background .2s; }
-            .hasil.ok { background: #e8fff3; }
-            .hasil.info { background: #fff8dd; }
-            .hasil.gagal { background: #fff5f8; }
-            .hasil .nama { font-size: 1.9rem; font-weight: 800; }
-            #kodeManual { font-family: Consolas, monospace; letter-spacing: .1em; }
+            .hasil { border-radius: 20px; padding: clamp(22px, 3vw, 36px); text-align: center;
+                     border: 1px solid var(--k-garis); transition: background .25s, border-color .25s; }
+            .hasil.info  { background: var(--k-panel); }
+            .hasil.ok    { background: rgba(34, 197, 94, .16); border-color: rgba(34, 197, 94, .45); }
+            .hasil.gagal { background: rgba(244, 63, 94, .16); border-color: rgba(244, 63, 94, .45); }
+            .hasil .ikon { font-size: 2.6rem; line-height: 1; margin-bottom: 10px; }
+            .hasil .nama { font-size: clamp(1.6rem, 3vw, 2.3rem); font-weight: 800; color: var(--k-kuat); line-height: 1.15; }
+            .hasil #hasilPesan { color: var(--k-teks); }
+
+            #kodeManual { font-family: Consolas, monospace; letter-spacing: .12em; font-size: 1.05rem; }
+            #riwayat td { padding: 10px 6px; }
+            #riwayat td:first-child { color: var(--k-redup); font-variant-numeric: tabular-nums; white-space: nowrap; }
         </style>
     @endpush
-
-    <a href="{{ route('dashboard') }}" class="btn btn-sm btn-light jg-kios-keluar">Keluar mode kios</a>
-
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mt-5 mb-5">
-        <div>
-            <h2 class="fw-bold text-gray-900 mb-1">Absensi Kartu</h2>
-            <span class="text-muted fs-7">Tunjukkan kartu siswa ke kamera, atau pindai dengan alat scanner.</span>
-        </div>
-        <a href="{{ route('biometric.scan') }}" class="btn btn-sm btn-light">Absensi Wajah</a>
-    </div>
 
     {{-- Belum dipasangkan: pairing dilakukan di halaman Absensi Wajah dan
          berlaku juga di sini (kunci localStorage yang sama). --}}
@@ -49,7 +43,7 @@
                 <div class="card-body">
                     <div id="reader"></div>
                     <div class="d-flex flex-wrap gap-2 mt-4 align-items-center">
-                        <button id="btnKamera" class="btn btn-primary">Nyalakan kamera</button>
+                        <button id="btnKamera" class="btn btn-primary btn-lg">Nyalakan kamera</button>
                         <button id="btnGanti" class="btn btn-light d-none">Ganti kamera</button>
                         <span id="status" class="text-muted fs-7 ms-2"></span>
                     </div>
@@ -65,6 +59,7 @@
         </div>
         <div class="col-lg-5">
             <div id="hasil" class="hasil info mb-5">
+                <div class="ikon" id="hasilIkon" aria-hidden="true">&#128179;</div>
                 <div class="nama" id="hasilNama">Siap</div>
                 <div class="fs-5 mt-2" id="hasilPesan">Pindai kartu untuk absen.</div>
                 <div class="text-muted mt-2" id="hasilMeta"></div>
@@ -81,6 +76,7 @@
             </div>
         </div>
     </div>
+    </div>{{-- .jg-kios --}}
 @endsection
 
 @push('scripts')
@@ -113,6 +109,7 @@
 
     function tampil(kelas, nama, pesan, meta) {
         el('hasil').className = 'hasil ' + kelas + ' mb-5';
+        el('hasilIkon').innerHTML = kelas === 'ok' ? '&#9989;' : kelas === 'gagal' ? '&#9888;&#65039;' : '&#128179;';
         el('hasilNama').textContent = nama;
         el('hasilPesan').textContent = pesan;
         el('hasilMeta').textContent = meta || '';

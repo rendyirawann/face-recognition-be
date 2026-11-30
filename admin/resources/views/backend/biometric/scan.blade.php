@@ -3,41 +3,11 @@
 
 @section('content')
 
-    {{-- Mode kios: halaman ini dipakai di gerbang dan dipandang dari jarak satu
-         meter. Navbar, sidebar, dan footer tidak ada gunanya di sana — hanya
-         memberi jalan salah-klik ke halaman lain saat tablet ditinggal tanpa
-         penjaga. Disembunyikan lewat CSS, bukan layout terpisah, supaya seluruh
-         aset dan JS layout (Swal, toastr, face-api) tetap termuat apa adanya. --}}
-    @push('stylesheets')
-        <style>
-            #kt_header,
-            #kt_app_sidebar,
-            #kt_sidebar_overlay,
-            .footer,
-            #kt_footer { display: none !important; }
+    {{-- Mode kios: navbar/sidebar/footer disembunyikan dan tampilan gelap
+         dipasang oleh tema bersama (dipakai juga oleh Absensi Kartu). --}}
+    <div class="jg-kios">
+    @include('backend.partials._kios_tema', ['aktif' => 'wajah'])
 
-            #kt_content_container { padding: 0 !important; }
-            .content { padding: 10px !important; }
-            .header-fixed[data-kt-sticky-header="on"] .wrapper { padding-top: 0 !important; }
-
-            /* Jalan keluar tetap ada, tetapi dibuat samar supaya tidak menarik
-               tangan siswa yang sedang mengantre. */
-            .jg-kios-keluar {
-                position: fixed;
-                right: 12px;
-                bottom: 12px;
-                z-index: 1050;
-                opacity: 0.3;
-                transition: opacity 0.15s ease;
-            }
-            .jg-kios-keluar:hover,
-            .jg-kios-keluar:focus { opacity: 1; }
-        </style>
-    @endpush
-
-    <a href="{{ route('dashboard') }}" class="btn btn-sm btn-light jg-kios-keluar">
-        Keluar mode kios
-    </a>
     <style>
         /* Panduan arah dibuat BESAR dan bergerak.
            Teks kecil tidak terbaca dari jarak satu meter, dan siswa yang
@@ -73,23 +43,6 @@
         }
     </style>
     @include('backend.partials._flash')
-
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mt-5 mb-5">
-        <div>
-            <h2 class="fw-bold text-gray-900 mb-1">Absensi Wajah</h2>
-            <span class="text-muted fs-7">
-                Cukup hadap lurus ke kamera. Kehadiran tercatat sendiri.
-            </span>
-        </div>
-        {{-- Sidebar disembunyikan di mode kios, jadi perpindahan ke cara
-             absen lain harus ada di halaman ini sendiri. --}}
-        <div class="d-flex gap-2">
-            <a href="{{ route('attendance-card.scan') }}" class="btn btn-sm btn-light-primary">
-                <i class="ki-outline ki-scan-barcode fs-5 me-1"></i>Absensi Kartu (Barcode/QR)
-            </a>
-            <a href="{{ route('biometric.index') }}" class="btn btn-sm btn-light">Pendaftaran Wajah</a>
-        </div>
-    </div>
 
     {{--
         Halaman ini bekerja sebagai PERANGKAT KIOS, sama seperti tablet.
@@ -129,17 +82,17 @@
     </div>
 
     <div id="scanPanel" class="row g-5 d-none">
-        <div class="col-xl-7">
-            <div class="card card-flush border border-gray-200">
-                <div class="card-body p-0 position-relative bg-dark rounded overflow-hidden">
+        <div class="col-lg-7">
+            <div>
+                <div class="jg-kios-kamera">
                     {{-- Dicerminkan seperti kaca, supaya "hadap kanan" terasa sesuai
                          dengan yang dilihat di layar. Perhitungan yaw tetap memakai
                          piksel asli, bukan tampilan ini. --}}
-                    <video id="video" autoplay muted playsinline
-                           class="w-100" style="max-height: 520px; object-fit: cover; transform: scaleX(-1);"></video>
+                    <video id="video" autoplay muted playsinline style="transform: scaleX(-1);"></video>
 
                     <div id="guide"
                          class="position-absolute top-50 start-50 translate-middle border border-4 rounded-circle border-white opacity-50"
+                         data-catatan="lingkaran panduan wajah"
                          style="width: 40%; aspect-ratio: 1; pointer-events: none; transition: border-color .2s;"></div>
 
                     <div id="bigHint"
@@ -174,17 +127,17 @@
             </div>
 
             <div class="d-flex flex-wrap gap-2 mt-4">
-                <button id="btnStart" class="btn btn-primary" disabled>Mulai Absensi</button>
-                <button id="btnStop" class="btn btn-light-danger d-none">Hentikan</button>
+                <button id="btnStart" class="btn btn-primary btn-lg px-8" disabled>Mulai Absensi</button>
+                <button id="btnStop" class="btn btn-light-danger btn-lg d-none">Hentikan</button>
                 <button id="btnUnpair" class="btn btn-light ms-auto">Lepas Perangkat</button>
             </div>
         </div>
 
-        <div class="col-xl-5">
+        <div class="col-lg-5">
             {{-- Hasil terakhir dibuat BESAR: dibaca dari jarak satu meter
                  sambil siswa berikutnya sudah mengantre. --}}
             <div class="card card-flush border border-gray-200 mb-5">
-                <div class="card-body p-5 text-center">
+                <div class="card-body jg-kios-hasil">
                     <div id="resultIcon" class="fs-3x mb-3">&#128100;</div>
                     <div id="resultName" class="fs-2 fw-bold text-gray-900">Menunggu</div>
                     <div id="resultMeta" class="fs-7 text-muted mt-2">Tekan "Mulai Absensi"</div>
@@ -197,7 +150,7 @@
                 </div>
             </div>
 
-            <div class="card card-flush border border-gray-200 mb-5">
+            <div class="card card-flush border border-gray-200 mb-5 d-none d-xl-block">
                 <div class="card-body p-5">
                     <div class="fw-bold text-gray-800 mb-3">Arah kepala terdeteksi</div>
                     <div class="d-flex align-items-center gap-3 mb-3">
@@ -254,6 +207,7 @@
             </div>
         </div>
     </div>
+    </div>{{-- .jg-kios --}}
 @endsection
 
 @push('scripts')
