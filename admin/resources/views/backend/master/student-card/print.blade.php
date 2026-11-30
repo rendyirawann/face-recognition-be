@@ -27,7 +27,8 @@
     .qr { width: 27mm; height: 27mm; flex: none; overflow: hidden; }
     .qr img { display: block; width: 27mm; height: 27mm; }
     .bar { padding: 0 3mm 1.5mm; text-align: center; }
-    .bar svg { width: 100%; height: 13mm; }
+    /* Lebih tinggi = lebih toleran terhadap kartu yang dipegang miring. */
+    .bar svg { width: 100%; height: 16mm; }
     .kode { font-family: Consolas, monospace; font-size: 2.6mm; letter-spacing: .08em; color: #33445f; }
     .kartu.fmt-barcode .isi { padding-bottom: 0; }
     @media print {

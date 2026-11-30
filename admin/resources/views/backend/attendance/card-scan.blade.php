@@ -58,7 +58,7 @@
                             <button type="button" data-mode="barcode">Barcode batang</button>
                             <button type="button" data-mode="semua">Keduanya</button>
                         </div>
-                        <span class="text-muted fs-8">Pilih sesuai kartu yang dicetak sekolah.</span>
+                        <span class="text-muted fs-8" id="petunjukMode">Pilih sesuai kartu yang dicetak sekolah.</span>
                     </div>
                     <div id="reader"></div>
                     <div class="d-flex flex-wrap gap-2 mt-4 align-items-center">
@@ -236,7 +236,14 @@
     let mode = 'semua';
     try { mode = localStorage.getItem('jargon.kartu.mode') || 'semua'; } catch (e) { /* abaikan */ }
     if (!MODE[mode]) mode = 'semua';
+    const PETUNJUK = {
+        qr: 'Tunjukkan QR ke kamera, jarak bebas.',
+        barcode: 'Pegang kartu datar, jarak 15–25 cm, garis barcode tegak lurus kotak. Cahaya harus terang.',
+        semua: 'QR paling cepat. Barcode batang: pegang datar, jarak 15–25 cm.',
+    };
     function tandaiMode() {
+        const p = document.getElementById('petunjukMode');
+        if (p) p.textContent = PETUNJUK[mode];
         document.querySelectorAll('.jg-mode button').forEach(function (b) {
             b.classList.toggle('aktif', b.dataset.mode === mode);
             b.setAttribute('aria-pressed', b.dataset.mode === mode ? 'true' : 'false');
@@ -274,7 +281,19 @@
             }
             sumberAktif = sumber;
             const target = sumber || { facingMode: 'environment' };
-            const opsi = { fps: 12, qrbox: MODE[mode].kotak, aspectRatio: 4 / 3 };
+            // Resolusi TINGGI diminta secara eksplisit. Bawaan pustaka adalah
+            // resolusi rendah kamera (sering 640x480), dan pada resolusi itu
+            // garis barcode batang yang rapat melebur menjadi satu — QR masih
+            // terbaca, barcode batang tidak. Fokus berkelanjutan dipakai bila
+            // kameranya mendukung (tablet; webcam laptop biasanya fokus tetap).
+            const video = Object.assign(
+                sumber ? { deviceId: { exact: sumber } } : { facingMode: 'environment' },
+                {
+                    width: { ideal: 1920 }, height: { ideal: 1080 },
+                    advanced: [{ focusMode: 'continuous' }],
+                }
+            );
+            const opsi = { fps: 15, qrbox: MODE[mode].kotak, videoConstraints: video };
             try {
                 await qr.start(target, opsi, (teks) => kirim(teks), () => {});
             } catch (e) {
