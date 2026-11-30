@@ -158,6 +158,21 @@
         while (el('riwayat').children.length > 12) el('riwayat').lastChild.remove();
     }
 
+    /**
+     * Hasil kamera disaring sebelum dikirim. Barcode batang yang terbaca
+     * SEBAGIAN (kartu kabur, layar ponsel memantulkan cahaya) menghasilkan
+     * potongan pendek yang ditolak server sebagai "tidak valid". Kode kartu
+     * selalu 12 huruf/angka (migrasi 0030), jadi selain itu dianggap salah
+     * baca dan diabaikan diam-diam — bingkai berikutnya biasanya benar.
+     * Ketik manual/alat scanner tidak disaring: petugas perlu melihat
+     * penolakannya.
+     */
+    function dariKamera(teks) {
+        const bersih = String(teks || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+        if (!/^[A-Z0-9]{12}$/.test(bersih)) return;
+        kirim(bersih);
+    }
+
     async function kirim(kode) {
         kode = (kode || '').trim();
         if (!kode || sibuk) return;
@@ -183,7 +198,13 @@
                 return;
             }
             if (!res.ok) {
-                tampil('gagal', 'Gagal', (json && json.message) || ('Server menolak (kode ' + res.status + ')'));
+                // Rincian per kolom ikut ditampilkan; "Data tidak valid" saja
+                // tidak memberi tahu petugas apa yang harus diperbaiki.
+                const rinci = (json && Array.isArray(json.errors))
+                    ? json.errors.map(e => e.message).filter(Boolean).join('; ') : '';
+                tampil('gagal', 'Gagal',
+                    ((json && json.message) || ('Server menolak (kode ' + res.status + ')')) + (rinci ? ' — ' + rinci : ''),
+                    'Kode terbaca: ' + kode);
                 return;
             }
             const d = (json && json.data) || {};
@@ -295,13 +316,13 @@
             );
             const opsi = { fps: 15, qrbox: MODE[mode].kotak, videoConstraints: video };
             try {
-                await qr.start(target, opsi, (teks) => kirim(teks), () => {});
+                await qr.start(target, opsi, dariKamera, () => {});
             } catch (e) {
                 // Sekali coba ulang: kamera yang baru dilepas halaman/tab lain
                 // kadang butuh sesaat sebelum bisa dibuka lagi.
                 if (!/NotReadable|Could not start/i.test(String(e && (e.name || e.message || e)))) throw e;
                 await tunggu(1200);
-                await qr.start(target, opsi, (teks) => kirim(teks), () => {});
+                await qr.start(target, opsi, dariKamera, () => {});
             }
             el('status').textContent = 'Kamera aktif. Arahkan kartu ke kotak.';
             el('btnKamera').classList.add('d-none');
