@@ -7,6 +7,17 @@
 
     @push('stylesheets')
         <style>
+            /* html5-qrcode menyisipkan elemen selebar resolusi kamera; tanpa
+               pembatas ini kolom kiri mendorong kolom hasil keluar layar. */
+            .jg-kios { overflow-x: hidden; }
+            .jg-kios .row > [class*="col-"] { min-width: 0; }
+            #reader, #reader * { max-width: 100%; }
+            .jg-mode { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px;
+                       background: var(--k-panel); border: 1px solid var(--k-garis); flex-wrap: wrap; }
+            .jg-mode button { border: 0; background: transparent; color: var(--k-redup); font-weight: 700;
+                              padding: 8px 14px; border-radius: 999px; font-size: .9rem; }
+            .jg-mode button.aktif { background: var(--k-aksen); color: var(--k-aksen-teks); }
+            .jg-mode button:focus-visible { outline: 2px solid var(--k-emas); outline-offset: 2px; }
             #reader { width: 100%; border-radius: 20px; overflow: hidden; background: #050b14; min-height: 240px;
                       box-shadow: 0 0 0 1px var(--k-garis), 0 20px 50px rgba(0,0,0,.45); }
             #reader video { width: 100% !important; max-height: min(58vh, 520px); object-fit: cover; display: block; }
@@ -41,6 +52,14 @@
         <div class="col-lg-7">
             <div class="card card-flush">
                 <div class="card-body">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+                        <div class="jg-mode" role="group" aria-label="Jenis kode yang dipindai">
+                            <button type="button" data-mode="qr">QR Code</button>
+                            <button type="button" data-mode="barcode">Barcode batang</button>
+                            <button type="button" data-mode="semua">Keduanya</button>
+                        </div>
+                        <span class="text-muted fs-8">Pilih sesuai kartu yang dicetak sekolah.</span>
+                    </div>
                     <div id="reader"></div>
                     <div class="d-flex flex-wrap gap-2 mt-4 align-items-center">
                         <button id="btnKamera" class="btn btn-primary btn-lg">Nyalakan kamera</button>
@@ -80,6 +99,20 @@
 @endsection
 
 @push('scripts')
+{{-- Pembaca barcode: BarcodeDetector bawaan bila ada (Android/Chrome OS),
+     selain itu polyfill zxing-cpp (WebAssembly). Pembaca JS bawaan
+     html5-qrcode gagal membaca Code128 kartu dari webcam biasa; zxing-cpp
+     membacanya. Berkas .wasm disimpan lokal, tidak diunduh dari CDN. --}}
+<script src="{{ asset('assets/vendor/kartu/barcode-detector.js') }}"></script>
+<script>
+    try {
+        BarcodeDetectionAPI.setZXingModuleOverrides({
+            locateFile: function (path, prefix) {
+                return path.endsWith('.wasm') ? @json(asset('assets/vendor/kartu')) + '/' + path : prefix + path;
+            }
+        });
+    } catch (e) { /* BarcodeDetector bawaan dipakai; polyfill tidak perlu */ }
+</script>
 <script src="{{ asset('assets/vendor/kartu/html5-qrcode.min.js') }}"></script>
 <script>
 (function () {
@@ -187,8 +220,29 @@
     el('kodeManual').focus();
 
     // --- Kamera ---
-    let qr = null, kamera = [], idx = 0;
-    const FORMAT = [Html5QrcodeSupportedFormats.QR_CODE, Html5QrcodeSupportedFormats.CODE_128];
+    let qr = null, kamera = [], idx = 0, sumberAktif;
+    // Mode pindai. Membatasi format mempercepat pembacaan dan mengurangi
+    // salah baca; kotak pindai mengikuti bentuk kodenya — persegi untuk QR,
+    // lebar-pendek untuk barcode batang.
+    const F = Html5QrcodeSupportedFormats;
+    const MODE = {
+        qr:      { format: [F.QR_CODE],
+                   kotak: (w, h) => { const s = Math.floor(Math.min(w, h) * 0.72); return { width: s, height: s }; } },
+        barcode: { format: [F.CODE_128],
+                   kotak: (w, h) => ({ width: Math.floor(w * 0.88), height: Math.floor(Math.min(h * 0.42, w * 0.3)) }) },
+        semua:   { format: [F.QR_CODE, F.CODE_128],
+                   kotak: (w, h) => ({ width: Math.floor(w * 0.82), height: Math.floor(h * 0.7) }) },
+    };
+    let mode = 'semua';
+    try { mode = localStorage.getItem('jargon.kartu.mode') || 'semua'; } catch (e) { /* abaikan */ }
+    if (!MODE[mode]) mode = 'semua';
+    function tandaiMode() {
+        document.querySelectorAll('.jg-mode button').forEach(function (b) {
+            b.classList.toggle('aktif', b.dataset.mode === mode);
+            b.setAttribute('aria-pressed', b.dataset.mode === mode ? 'true' : 'false');
+        });
+    }
+    tandaiMode();
 
     let menyalakan = false;
     const tunggu = (ms) => new Promise(r => setTimeout(r, ms));
@@ -205,10 +259,22 @@
         menyalakan = true;
         el('status').textContent = 'Menyalakan kamera…';
         try {
-            if (!qr) qr = new Html5Qrcode('reader', { formatsToSupport: FORMAT, verbose: false });
-            if (qr.isScanning) { await qr.stop(); await tunggu(300); }
+            if (qr && qr.isScanning) { await qr.stop(); await tunggu(300); }
+            // Format ditetapkan saat pembuatan, jadi pembaca dibuat ulang
+            // setiap kali mode berganti.
+            if (!qr || qr.__mode !== mode) {
+                try { if (qr) qr.clear(); } catch (e) { /* abaikan */ }
+                qr = new Html5Qrcode('reader', {
+                    formatsToSupport: MODE[mode].format, verbose: false,
+                    // BarcodeDetector bawaan Chrome/Android jauh lebih andal untuk
+                    // barcode batang daripada pembaca JS; dipakai bila tersedia.
+                    experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+                });
+                qr.__mode = mode;
+            }
+            sumberAktif = sumber;
             const target = sumber || { facingMode: 'environment' };
-            const opsi = { fps: 10, qrbox: { width: 300, height: 180 } };
+            const opsi = { fps: 12, qrbox: MODE[mode].kotak, aspectRatio: 4 / 3 };
             try {
                 await qr.start(target, opsi, (teks) => kirim(teks), () => {});
             } catch (e) {
@@ -238,6 +304,15 @@
     }
 
     el('btnKamera').addEventListener('click', function () { mulaiKamera(); });
+    document.querySelectorAll('.jg-mode button').forEach(function (b) {
+        b.addEventListener('click', function () {
+            if (b.dataset.mode === mode) return;
+            mode = b.dataset.mode;
+            try { localStorage.setItem('jargon.kartu.mode', mode); } catch (e) { /* abaikan */ }
+            tandaiMode();
+            mulaiKamera(sumberAktif);  // kamera yang sama, hanya jenis kodenya berganti
+        });
+    });
     el('btnGanti').addEventListener('click', function () {
         if (!kamera.length) return;
         idx = (idx + 1) % kamera.length;
