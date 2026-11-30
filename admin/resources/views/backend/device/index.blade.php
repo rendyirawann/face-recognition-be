@@ -135,10 +135,7 @@
                                                 </div>
                                                 <div class="mb-3 jg-kelas-wrap">
                                                     <label class="form-label required">Kelas yang dilayani</label>
-                                                    <select name="classroom_ids[]" class="form-select jg-kelas" multiple
-                                                            data-school="{{ $d->school_id }}"
-                                                            data-terpilih="{{ implode(',', $d->kelasIds()) }}"
-                                                            data-placeholder="Pilih satu kelas atau lebih"></select>
+                                                    @include('backend.device._kelas', ['sekolah' => $d->school_id, 'terpilih' => $d->kelasIds()])
                                                     <div class="text-muted fs-8 mt-1">Tablet hanya mencatat siswa dari kelas-kelas ini.</div>
                                                 </div>
                                                 <div class="mb-3">
@@ -206,14 +203,14 @@
                         </div>
                         <div class="row g-3 mb-3">
                             <div class="col-6">
-                                <label class="form-label required">Kode perangkat</label>
-                                <input type="text" name="code" class="form-control text-uppercase" required
-                                       maxlength="40" placeholder="MDN-SMAN1-GATE-01" value="{{ old('code') }}">
+                                <label class="form-label">Kode perangkat</label>
+                                <input type="text" name="code" class="form-control text-uppercase"
+                                       maxlength="40" placeholder="Otomatis bila kosong" value="{{ old('code') }}">
                             </div>
                             <div class="col-6">
-                                <label class="form-label required">Nama</label>
-                                <input type="text" name="name" class="form-control" required maxlength="120"
-                                       placeholder="Tablet Gerbang Utama" value="{{ old('name') }}">
+                                <label class="form-label">Nama</label>
+                                <input type="text" name="name" class="form-control" maxlength="120"
+                                       placeholder="Otomatis bila kosong" value="{{ old('name') }}">
                             </div>
                         </div>
                         <div class="row g-3 mb-3">
@@ -237,9 +234,7 @@
                         </div>
                         <div class="mb-0 jg-kelas-wrap">
                             <label class="form-label required">Kelas yang dilayani</label>
-                            <select name="classroom_ids[]" class="form-select jg-kelas" multiple
-                                    data-school="{{ $schoolId }}" data-terpilih=""
-                                    data-placeholder="Pilih satu kelas atau lebih"></select>
+                            @include('backend.device._kelas', ['sekolah' => $schoolId, 'terpilih' => []])
                             <div class="text-muted fs-8 mt-1">Bisa lebih dari satu, mis. tablet lab yang dipakai bergantian.</div>
                         </div>
                         <div class="text-muted fs-8 mt-2 jg-semua-kelas">
@@ -262,17 +257,38 @@
     'use strict';
     const URL_KELAS = @json(route('devices.classrooms'));
 
-    // Isi pilihan kelas untuk satu sekolah, lalu pilih yang tersimpan.
-    function muatKelas($sel, schoolId) {
-        $sel.empty();
-        if (!schoolId) { $sel.trigger('change'); return; }
-        const terpilih = String($sel.data('terpilih') || '').split(',').filter(Boolean);
+    // Daftar centang kelas untuk satu sekolah. Centang yang tersimpan
+    // (modal ubah) dipertahankan; modal tambah mulai dari kosong.
+    function muatKelas($box, schoolId) {
+        const $list = $box.find('.jg-kelas-list').empty();
+        if (!schoolId) {
+            $list.html('<div class="text-muted fs-8 p-2">Pilih sekolah lebih dulu.</div>');
+            return;
+        }
+        $list.html('<div class="text-muted fs-8 p-2">Memuat kelas…</div>');
+        const terpilih = String($box.data('terpilih') || '').split(',').filter(Boolean);
         $.getJSON(URL_KELAS, { school_id: schoolId }).done(function (rows) {
+            $list.empty();
+            if (!rows.length) {
+                $list.html('<div class="text-muted fs-8 p-2">Sekolah ini belum punya kelas aktif.</div>');
+                return;
+            }
             rows.forEach(function (r) {
-                $sel.append(new Option(r.text, r.id, false, terpilih.indexOf(r.id) >= 0));
+                const $l = $('<label class="form-check form-check-sm form-check-custom py-1 jg-kelas-item"></label>');
+                $l.append($('<input type="checkbox" class="form-check-input" name="classroom_ids[]">')
+                    .val(r.id).prop('checked', terpilih.indexOf(r.id) >= 0));
+                $l.append($('<span class="form-check-label fs-7"></span>').text(r.text));
+                $list.append($l);
             });
-            $sel.trigger('change');
+            hitung($box);
+        }).fail(function () {
+            $list.html('<div class="text-danger fs-8 p-2">Daftar kelas gagal dimuat. Tutup lalu buka lagi.</div>');
         });
+    }
+
+    function hitung($box) {
+        const n = $box.find('.jg-kelas-list input:checked').length;
+        $box.find('.jg-kelas-jumlah').text(n ? n + ' kelas dipilih' : 'Belum ada kelas dipilih');
     }
 
     // Kelas hanya untuk penempatan "Ruang Kelas"; gerbang/kantor = semua kelas.
@@ -280,22 +296,43 @@
         const kelas = $form.find('.jg-penempatan').val() === 'classroom';
         $form.find('.jg-kelas-wrap').toggle(kelas);
         $form.find('.jg-semua-kelas').toggle(!kelas);
-        $form.find('.jg-kelas').prop('required', kelas);
     }
 
     $('.modal form').each(function () {
         const $form = $(this);
         const $modal = $form.closest('.modal');
-        const $kelas = $form.find('.jg-kelas');
-        if (!$kelas.length) return;
+        const $box = $form.find('.jg-kelas');
+        if (!$box.length) return;
 
-        $kelas.select2({ dropdownParent: $modal, width: '100%', closeOnSelect: false });
         $form.find('.jg-penempatan').on('change', function () { aturTampilan($form); });
         aturTampilan($form);
 
-        // Dimuat saat modal dibuka, bukan saat halaman dimuat: halaman bisa
-        // memuat puluhan perangkat, dan kebanyakan modalnya tidak pernah dibuka.
-        $modal.one('shown.bs.modal', function () { muatKelas($kelas, $kelas.data('school')); });
+        $box.on('change', 'input[type=checkbox]', function () { hitung($box); });
+        $box.find('.jg-kelas-cari').on('input', function () {
+            const q = this.value.toLowerCase();
+            $box.find('.jg-kelas-item').each(function () {
+                $(this).toggle($(this).text().toLowerCase().indexOf(q) >= 0);
+            });
+        });
+        $box.find('.jg-kelas-semua').on('click', function () {
+            const $terlihat = $box.find('.jg-kelas-item:visible input');
+            const semua = $terlihat.length && $terlihat.filter(':checked').length === $terlihat.length;
+            $terlihat.prop('checked', !semua);
+            hitung($box);
+        });
+
+        // Ruang kelas tanpa satu pun kelas ditolak di sini juga, agar
+        // operator tidak menunggu bolak-balik ke server.
+        $form.on('submit', function (e) {
+            if ($form.find('.jg-penempatan').val() === 'classroom'
+                && !$box.find('.jg-kelas-list input:checked').length) {
+                e.preventDefault();
+                alert('Pilih minimal satu kelas untuk tablet di ruang kelas.');
+            }
+        });
+
+        // Dimuat saat modal dibuka, bukan saat halaman dimuat.
+        $modal.one('shown.bs.modal', function () { muatKelas($box, $box.data('school')); });
     });
 
     // Sekolah di modal tambah: bisa dicari, dan mengganti daftar kelasnya.
@@ -303,9 +340,9 @@
     if ($sekolah.length) {
         $sekolah.select2({ dropdownParent: $('#modalDevice'), width: '100%' });
         $sekolah.on('change', function () {
-            const $kelas = $('#modalDevice .jg-kelas');
-            $kelas.data('terpilih', '');
-            muatKelas($kelas, this.value);
+            const $box = $('#modalDevice .jg-kelas');
+            $box.data('terpilih', '');
+            muatKelas($box, this.value);
         });
     }
 })(jQuery);

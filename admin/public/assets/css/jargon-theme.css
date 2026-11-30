@@ -667,3 +667,53 @@ h1, h2, h3, h4, .card-title {
 #toast-container > .toast-success { background-color: var(--jg-hadir); }
 #toast-container > .toast-warning { background-color: var(--jg-terlambat); }
 #toast-container > .toast-error { background-color: var(--jg-alfa); }
+
+/* =====================================================================
+   TEMA GELAP
+   Dipilih dari navbar (Terang / Gelap / Sistem) atau dari layar kios;
+   keduanya menyetel atribut data-bs-theme pada <html>. Blok ini hanya
+   mengganti token, sehingga setiap aturan di atas yang memakai var(--jg-*)
+   ikut gelap tanpa ditulis ulang.
+   ===================================================================== */
+[data-bs-theme="dark"] {
+    --jg-primary: #14b8a6;
+    --jg-primary-hover: #2dd4bf;
+    --jg-primary-soft: rgba(20, 184, 166, 0.14);
+    --jg-accent: #93c5fd;
+    --jg-accent-dark: #60a5fa;
+
+    --jg-bg: #0e1621;
+    --jg-surface: #151f2c;
+    --jg-border: #253244;
+    --jg-text: #e2e8f0;
+    --jg-text-muted: #94a3b8;
+
+    --bs-primary: var(--jg-primary);
+    --bs-primary-rgb: 20, 184, 166;
+    --bs-primary-active: var(--jg-primary-hover);
+    --bs-link-color: var(--jg-primary);
+    --bs-link-color-rgb: 20, 184, 166;
+    --bs-link-hover-color: var(--jg-primary-hover);
+    --bs-body-color: var(--jg-text);
+    --bs-body-bg: var(--jg-bg);
+    --bs-border-color: var(--jg-border);
+    --bs-focus-ring-color: rgba(20, 184, 166, 0.3);
+    --bs-card-bg: var(--jg-surface);
+    --bs-app-bg-color: var(--jg-bg);
+    --kt-primary: var(--jg-primary);
+    --kt-primary-active: var(--jg-primary-hover);
+    --kt-primary-light: var(--jg-primary-soft);
+    --kt-text-primary: var(--jg-primary);
+}
+[data-bs-theme="dark"] .table thead th { background: rgba(255, 255, 255, 0.03); }
+[data-bs-theme="dark"] .card,
+[data-bs-theme="dark"] .modal-content,
+[data-bs-theme="dark"] .menu-sub-dropdown { background-color: var(--jg-surface); }
+[data-bs-theme="dark"] .bg-light,
+[data-bs-theme="dark"] .bg-white { background-color: rgba(255, 255, 255, 0.04) !important; }
+[data-bs-theme="dark"] .border-gray-200,
+[data-bs-theme="dark"] .border-gray-300 { border-color: var(--jg-border) !important; }
+[data-bs-theme="dark"] .text-gray-900,
+[data-bs-theme="dark"] .text-gray-800 { color: var(--jg-text) !important; }
+[data-bs-theme="dark"] .form-control,
+[data-bs-theme="dark"] .form-select { background-color: rgba(255, 255, 255, 0.04); color: var(--jg-text); }

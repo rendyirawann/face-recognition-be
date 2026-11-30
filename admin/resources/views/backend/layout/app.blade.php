@@ -72,7 +72,7 @@
 <body id="kt_body" class="header-fixed header-tablet-and-mobile-fixed toolbar-enabled">
     <!--begin::Theme mode setup on page load-->
     <script>
-        var defaultThemeMode = "light";
+        var defaultThemeMode = "system"; // ikuti tema perangkat sampai pengguna memilih
         var themeMode;
         if (document.documentElement) {
             if (document.documentElement.hasAttribute("data-bs-theme-mode")) {
