@@ -193,30 +193,62 @@
     let qr = null, kamera = [], idx = 0;
     const FORMAT = [Html5QrcodeSupportedFormats.QR_CODE, Html5QrcodeSupportedFormats.CODE_128];
 
-    async function mulaiKamera() {
+    let menyalakan = false;
+    const tunggu = (ms) => new Promise(r => setTimeout(r, ms));
+
+    /**
+     * Kamera pertama dibuka LANGSUNG dengan facingMode, tanpa
+     * Html5Qrcode.getCameras() lebih dulu. getCameras() membuka kamera
+     * sebentar untuk membaca namanya; webcam di Windows sering hanya mau
+     * dibuka satu kali dalam satu waktu, sehingga pembukaan berikutnya —
+     * yang sungguhan — gagal dengan NotReadableError.
+     */
+    async function mulaiKamera(sumber) {
+        if (menyalakan) return;            // klik ganda tidak membuka kamera dua kali
+        menyalakan = true;
         el('status').textContent = 'Menyalakan kamera…';
         try {
-            if (!kamera.length) {
-                kamera = await Html5Qrcode.getCameras();
-                // Kamera belakang lebih tajam untuk kode kecil; dipilih bila ada.
-                const belakang = kamera.findIndex(c => /back|rear|belakang|environment/i.test(c.label));
-                idx = belakang >= 0 ? belakang : 0;
-            }
-            if (!kamera.length) throw new Error('Tidak ada kamera.');
             if (!qr) qr = new Html5Qrcode('reader', { formatsToSupport: FORMAT, verbose: false });
-            if (qr.isScanning) await qr.stop();
-            await qr.start(kamera[idx].id, { fps: 10, qrbox: { width: 300, height: 180 } },
-                           (teks) => kirim(teks), () => {});
-            el('status').textContent = 'Kamera aktif: ' + (kamera[idx].label || 'kamera ' + (idx + 1));
+            if (qr.isScanning) { await qr.stop(); await tunggu(300); }
+            const target = sumber || { facingMode: 'environment' };
+            const opsi = { fps: 10, qrbox: { width: 300, height: 180 } };
+            try {
+                await qr.start(target, opsi, (teks) => kirim(teks), () => {});
+            } catch (e) {
+                // Sekali coba ulang: kamera yang baru dilepas halaman/tab lain
+                // kadang butuh sesaat sebelum bisa dibuka lagi.
+                if (!/NotReadable|Could not start/i.test(String(e && (e.name || e.message || e)))) throw e;
+                await tunggu(1200);
+                await qr.start(target, opsi, (teks) => kirim(teks), () => {});
+            }
+            el('status').textContent = 'Kamera aktif. Arahkan kartu ke kotak.';
             el('btnKamera').classList.add('d-none');
+            // Daftar kamera dibaca SETELAH kamera berjalan; nama kamera
+            // sudah bisa dibaca tanpa membuka kamera lagi.
+            try { kamera = await Html5Qrcode.getCameras(); } catch (e) { kamera = []; }
             el('btnGanti').classList.toggle('d-none', kamera.length < 2);
         } catch (e) {
-            el('status').textContent = 'Kamera tidak dapat dipakai: ' + (e.message || e) + '. Alat scanner tetap bisa dipakai.';
+            const pesan = String((e && (e.message || e.name)) || e);
+            el('status').textContent = /NotReadable|Could not start/i.test(pesan)
+                ? 'Kamera sedang dipakai aplikasi atau tab lain (mis. Absensi Wajah, Zoom, WhatsApp). Tutup itu, lalu tekan Nyalakan kamera. Alat scanner tetap bisa dipakai.'
+                : /NotAllowed|Permission/i.test(pesan)
+                    ? 'Izin kamera ditolak. Izinkan kamera untuk situs ini, lalu tekan Nyalakan kamera.'
+                    : 'Kamera tidak dapat dipakai: ' + pesan + '. Alat scanner tetap bisa dipakai.';
+            el('btnKamera').classList.remove('d-none');
+        } finally {
+            menyalakan = false;
         }
     }
 
-    el('btnKamera').addEventListener('click', mulaiKamera);
-    el('btnGanti').addEventListener('click', function () { idx = (idx + 1) % kamera.length; mulaiKamera(); });
+    el('btnKamera').addEventListener('click', function () { mulaiKamera(); });
+    el('btnGanti').addEventListener('click', function () {
+        if (!kamera.length) return;
+        idx = (idx + 1) % kamera.length;
+        mulaiKamera(kamera[idx].id);
+    });
+    // Lepaskan kamera saat meninggalkan halaman, agar Absensi Wajah yang
+    // dibuka sesudahnya tidak mendapat NotReadableError.
+    window.addEventListener('pagehide', function () { try { if (qr && qr.isScanning) qr.stop(); } catch (e) {} });
     mulaiKamera();
 })();
 </script>
