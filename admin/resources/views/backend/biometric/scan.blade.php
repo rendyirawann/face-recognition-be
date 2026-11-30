@@ -81,7 +81,14 @@
                 Cukup hadap lurus ke kamera. Kehadiran tercatat sendiri.
             </span>
         </div>
-        <a href="{{ route('biometric.index') }}" class="btn btn-sm btn-light">Pendaftaran Wajah</a>
+        {{-- Sidebar disembunyikan di mode kios, jadi perpindahan ke cara
+             absen lain harus ada di halaman ini sendiri. --}}
+        <div class="d-flex gap-2">
+            <a href="{{ route('attendance-card.scan') }}" class="btn btn-sm btn-light-primary">
+                <i class="ki-outline ki-scan-barcode fs-5 me-1"></i>Absensi Kartu (Barcode/QR)
+            </a>
+            <a href="{{ route('biometric.index') }}" class="btn btn-sm btn-light">Pendaftaran Wajah</a>
+        </div>
     </div>
 
     {{--

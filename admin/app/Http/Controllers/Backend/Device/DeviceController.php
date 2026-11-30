@@ -65,8 +65,9 @@ class DeviceController extends Controller implements HasMiddleware
     {
         $data = $request->validate([
             'school_id' => ['required', 'exists:schools,id'],
-            'code' => ['required', 'string', 'min:3', 'max:40', 'unique:devices,code'],
-            'name' => ['required', 'string', 'min:3', 'max:120'],
+            // Boleh kosong: dibuat otomatis di bawah.
+            'code' => ['nullable', 'string', 'min:3', 'max:40', 'unique:devices,code'],
+            'name' => ['nullable', 'string', 'min:3', 'max:120'],
             'placement' => ['required', 'in:'.implode(',', Device::PLACEMENTS_FORM)],
             'classroom_ids' => ['nullable', 'array'],
             'classroom_ids.*' => ['uuid', 'exists:classrooms,id'],
@@ -90,6 +91,8 @@ class DeviceController extends Controller implements HasMiddleware
                 'classroom_ids' => 'Tablet di ruang kelas wajib memilih minimal satu kelas.',
             ]);
         }
+
+        $this->lengkapiKodeNama($data);
 
         $result = AbsensiApi::make()->createDevice(AbsensiApi::tokenFromSession(), $data);
 
@@ -227,6 +230,41 @@ class DeviceController extends Controller implements HasMiddleware
         $device->delete();
 
         return back()->with('success', "Perangkat {$code} dihapus dan tokennya dicabut.");
+    }
+
+    /**
+     * Isi kode dan nama perangkat yang dikosongkan.
+     *
+     * Kode: <NPSN>-<GERBANG|KELAS|KANTOR>-<nomor urut 2 digit>, mis.
+     * 10258745-GERBANG-01. Nomor dihitung dari tabel apa adanya — termasuk
+     * perangkat yang sudah dihapus, karena kolom `code` unik untuk
+     * selamanya dan kode lama tidak boleh dipakai ulang.
+     *
+     * Nama: "Tablet Gerbang 1", atau "Tablet Kelas X IPA 1, X IPA 2".
+     */
+    private function lengkapiKodeNama(array &$data): void
+    {
+        $label = ['gate' => 'GERBANG', 'classroom' => 'KELAS', 'office' => 'KANTOR'][$data['placement']] ?? 'TABLET';
+        $npsn = DB::table('schools')->where('id', $data['school_id'])->value('npsn') ?: 'SEKOLAH';
+        $awalan = strtoupper($npsn.'-'.$label.'-');
+
+        $nomor = 1;
+        if (empty($data['code'])) {
+            $terpakai = DB::table('devices')->where('code', 'like', $awalan.'%')->pluck('code')->all();
+            while (in_array($awalan.str_pad((string) $nomor, 2, '0', STR_PAD_LEFT), $terpakai, true)) {
+                $nomor++;
+            }
+            $data['code'] = $awalan.str_pad((string) $nomor, 2, '0', STR_PAD_LEFT);
+        }
+
+        if (empty($data['name'])) {
+            if ($data['placement'] === 'classroom' && ! empty($data['classroom_ids'])) {
+                $kelas = Classroom::whereIn('id', $data['classroom_ids'])->orderBy('name')->pluck('name');
+                $data['name'] = mb_substr('Tablet Kelas '.$kelas->implode(', '), 0, 120);
+            } else {
+                $data['name'] = 'Tablet '.ucfirst(strtolower($label)).' '.$nomor;
+            }
+        }
     }
 
     /** Daftar kelas aktif satu sekolah, untuk pilihan kelas di formulir. */
