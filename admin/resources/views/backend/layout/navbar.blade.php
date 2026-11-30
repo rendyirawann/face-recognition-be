@@ -57,7 +57,7 @@
 														<span class="path10"></span>
 													</i>
 												</span>
-												<span class="menu-title">Light</span>
+												<span class="menu-title">Terang</span>
 											</a>
 										</div>
 										<!--end::Menu item-->
@@ -70,7 +70,7 @@
 														<span class="path2"></span>
 													</i>
 												</span>
-												<span class="menu-title">Dark</span>
+												<span class="menu-title">Gelap</span>
 											</a>
 										</div>
 										<!--end::Menu item-->
@@ -85,7 +85,7 @@
 														<span class="path4"></span>
 													</i>
 												</span>
-												<span class="menu-title">System</span>
+												<span class="menu-title">Sistem</span>
 											</a>
 										</div>
 										<!--end::Menu item-->
