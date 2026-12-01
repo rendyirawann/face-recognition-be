@@ -25,6 +25,7 @@ use App\Http\Controllers\Backend\MasterData\ClassroomController;
 use App\Http\Controllers\Backend\MasterData\StudentController;
 use App\Http\Controllers\Backend\MasterData\StudentCardController;
 use App\Http\Controllers\Backend\Attendance\CardScanController;
+use App\Http\Controllers\Backend\Attendance\AttendanceMethodController;
 use App\Http\Controllers\Backend\Biometric\FaceEnrollmentController;
 use App\Http\Controllers\Backend\Attendance\AttendanceController;
 use App\Http\Controllers\Backend\Device\DeviceController;
@@ -195,6 +196,10 @@ Route::middleware(['auth', 'forbid-banned-user'])->group(function () {
     Route::delete('/admin/attendances/{attendance}', [AttendanceController::class, 'destroy'])->name('attendances.destroy')->whereUuid('attendance');
     Route::get('/admin/attendance-rules', [AttendanceController::class, 'rules'])->name('attendance-rules.index');
     Route::post('/admin/attendance-rules', [AttendanceController::class, 'storeRule'])->name('attendance-rules.store');
+    // Cara absen yang diizinkan (wajah/QR/barcode) per semua sekolah / sekolah / kelas.
+    Route::get('/admin/attendance-methods', [AttendanceMethodController::class, 'index'])->name('attendance-methods.index');
+    Route::post('/admin/attendance-methods', [AttendanceMethodController::class, 'simpan'])->name('attendance-methods.simpan');
+    Route::post('/admin/attendance-methods/hapus', [AttendanceMethodController::class, 'hapus'])->name('attendance-methods.hapus');
 
     // --- Perangkat tablet ---
     Route::get('/admin/devices', [DeviceController::class, 'index'])->name('devices.index');

@@ -81,6 +81,14 @@
                                 </a>
                             </div>
                         @endif
+                        @if ($can('manage_attendance_method'))
+                            <div class="menu-item">
+                                <a class="menu-link {{ request()->routeIs('attendance-methods.*') ? 'active' : '' }}" href="{{ route('attendance-methods.index') }}">
+                                    <span class="menu-bullet"><span class="bullet bullet-dot"></span></span>
+                                    <span class="menu-title">Pengaturan Cara Absen</span>
+                                </a>
+                            </div>
+                        @endif
                     </div>
                 </div>
             @endif

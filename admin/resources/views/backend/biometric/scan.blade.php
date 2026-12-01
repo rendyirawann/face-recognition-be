@@ -6,7 +6,7 @@
     {{-- Mode kios: navbar/sidebar/footer disembunyikan dan tampilan gelap
          dipasang oleh tema bersama (dipakai juga oleh Absensi Kartu). --}}
     <div class="jg-kios">
-    @include('backend.partials._kios_tema', ['aktif' => 'wajah'])
+    @include('backend.partials._kios_tema', ['aktif' => 'wajah', 'api' => $apiBase])
 
     <style>
         /* Panduan arah dibuat BESAR dan bergerak.

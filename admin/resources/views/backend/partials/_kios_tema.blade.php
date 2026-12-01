@@ -207,6 +207,46 @@
     </div>
 </div>
 
+{{-- Petunjuk cara absen yang aktif untuk sekolah tablet ini (migrasi 0033).
+     Hanya informasi: aturan KELAS bisa membuka cara yang dimatikan di tingkat
+     sekolah, jadi layar tidak memblokir apa pun — server yang menolak, per
+     siswa, menurut kelasnya. --}}
+<div id="jgCaraInfo" class="alert d-none d-flex align-items-center gap-3 py-3 px-4 mb-5" role="status">
+    <i class="ki-outline ki-information-5 fs-2"></i>
+    <span id="jgCaraTeks" class="fs-7"></span>
+</div>
+
+@push('scripts')
+<script>
+(function () {
+    const api = @json($api ?? null);
+    const aktif = @json($aktif);
+    let dev = null;
+    try { dev = JSON.parse(localStorage.getItem('jargon.kiosk.device') || 'null'); } catch (e) { dev = null; }
+    if (!api || !dev || !dev.device_token) return;
+    fetch(api + '/v1/kiosk/cara-absen', { headers: { 'Accept': 'application/json', 'Authorization': 'Device ' + dev.device_token } })
+        .then(r => r.ok ? r.json() : null)
+        .then(function (j) {
+            const c = j && j.data; if (!c) return;
+            const mati = [];
+            if (!c.wajah) mati.push('wajah');
+            if (!c.qr) mati.push('QR');
+            if (!c.barcode) mati.push('barcode');
+            if (!mati.length) return;
+            const halamanMati = (aktif === 'wajah' && !c.wajah) || (aktif === 'kartu' && !c.qr && !c.barcode);
+            const kotak = document.getElementById('jgCaraInfo');
+            kotak.classList.remove('d-none');
+            kotak.style.background = halamanMati ? 'rgba(244,63,94,.12)' : 'var(--k-panel)';
+            kotak.style.border = '1px solid ' + (halamanMati ? 'rgba(244,63,94,.4)' : 'var(--k-garis)');
+            document.getElementById('jgCaraTeks').textContent = (halamanMati
+                ? 'Cara absen di halaman ini tidak diaktifkan untuk sekolah ini. '
+                : 'Untuk sekolah ini, absen dengan ' + mati.join(' dan ') + ' tidak diaktifkan. ')
+                + 'Kelas yang punya aturan sendiri bisa berbeda.';
+        }).catch(function () { /* petunjuk saja; abaikan bila gagal */ });
+})();
+</script>
+@endpush
+
 @push('scripts')
 <script>
 (function () {

@@ -3,7 +3,7 @@
 
 @section('content')
     <div class="jg-kios">
-    @include('backend.partials._kios_tema', ['aktif' => 'kartu'])
+    @include('backend.partials._kios_tema', ['aktif' => 'kartu', 'api' => $apiBase])
 
     @push('stylesheets')
         <style>

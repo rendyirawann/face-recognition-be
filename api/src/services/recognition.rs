@@ -465,6 +465,73 @@ fn metode_kartu(mentah: &str, format: Option<&str>) -> &'static str {
     }
 }
 
+/// Cara absen yang aktif untuk satu siswa.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+pub struct CaraAbsen {
+    pub wajah: bool,
+    pub qr: bool,
+    pub barcode: bool,
+}
+
+impl CaraAbsen {
+    pub const SEMUA: Self = Self { wajah: true, qr: true, barcode: true };
+
+    /// `card` = kartu yang jenis kodenya tidak diketahui (alat scanner tanpa
+    /// awalan AIM). Diterima bila salah satu cara kartu aktif: menolaknya
+    /// akan menghukum sekolah karena setelan alatnya, bukan karena
+    /// kebijakannya.
+    pub fn boleh(&self, metode: &str) -> bool {
+        match metode {
+            "face" => self.wajah,
+            "qr" => self.qr,
+            "barcode" => self.barcode,
+            "card" => self.qr || self.barcode,
+            // manual, pkl, import: bukan wewenang aturan ini.
+            _ => true,
+        }
+    }
+
+    pub fn daftar(&self) -> String {
+        let mut v = Vec::new();
+        if self.wajah {
+            v.push("wajah");
+        }
+        if self.qr {
+            v.push("QR");
+        }
+        if self.barcode {
+            v.push("barcode");
+        }
+        v.join(" atau ")
+    }
+}
+
+/// Aturan yang berlaku: kelas > sekolah > semua sekolah > semua aktif.
+pub async fn cara_diizinkan(
+    state: &AppState,
+    school_id: Uuid,
+    classroom_id: Option<Uuid>,
+) -> ApiResult<CaraAbsen> {
+    let row: Option<(bool, bool, bool)> = sqlx::query_as(
+        r#"
+        SELECT allow_face, allow_qr, allow_barcode
+          FROM attendance_method_rules
+         WHERE (school_id IS NULL AND classroom_id IS NULL)
+            OR (school_id = $1 AND classroom_id IS NULL)
+            OR (school_id = $1 AND classroom_id = $2)
+         ORDER BY (classroom_id IS NOT NULL) DESC, (school_id IS NOT NULL) DESC
+         LIMIT 1
+        "#,
+    )
+    .bind(school_id)
+    .bind(classroom_id)
+    .fetch_optional(&state.db)
+    .await?;
+    Ok(row
+        .map(|(wajah, qr, barcode)| CaraAbsen { wajah, qr, barcode })
+        .unwrap_or(CaraAbsen::SEMUA))
+}
+
 /// Nama cara absen untuk pesan di layar.
 fn label_metode(m: Option<&str>) -> &'static str {
     match m {
@@ -503,6 +570,29 @@ async fn record(
     direction_req: Option<ScanDirection>,
     scan: ScanInfo,
 ) -> ApiResult<Outcome> {
+    // Aturan cara absen (migrasi 0033): cara yang dimatikan untuk sekolah
+    // atau KELAS SISWA ditolak di sini, sebelum apa pun ditulis. Berlaku
+    // sama untuk wajah dan kartu karena keduanya lewat fungsi ini.
+    let izin = cara_diizinkan(state, student.school_id, student.classroom_id).await?;
+    if !izin.boleh(scan.method) {
+        return Ok(Outcome {
+            action: RecognizeAction::Rejected,
+            message: format!(
+                "Absen dengan {} tidak diaktifkan untuk {}. Gunakan {}.",
+                label_metode(Some(scan.method)),
+                student.classroom_name.as_deref().unwrap_or("sekolah ini"),
+                izin.daftar()
+            ),
+            student: Some(student),
+            attendance: None,
+            similarity: scan.similarity,
+            margin: scan.margin,
+            candidates_scanned: scan.candidates,
+            reason: Some("method_disabled"),
+            event_type: "rejected",
+        });
+    }
+
     // Tablet kelas hanya mencatat siswa dari kelas-kelasnya. Wajah dan
     // kartu dikenali se-sekolah, jadi tanpa pemeriksaan ini siswa kelas
     // lain bisa absen di tablet yang bukan untuknya.
@@ -1123,6 +1213,24 @@ mod tests {
         assert_eq!(metode_kartu("]C00927D5EA26FE", Some("qr")), "barcode");
         assert_eq!(metode_kartu("]Q10927D5EA26FE", None), "qr");
         assert_eq!(label_metode(Some("face")), "wajah");
+    }
+
+    #[test]
+    fn aturan_cara_absen() {
+        let hanya_wajah = CaraAbsen { wajah: true, qr: false, barcode: false };
+        assert!(hanya_wajah.boleh("face"));
+        assert!(!hanya_wajah.boleh("qr"));
+        assert!(!hanya_wajah.boleh("barcode"));
+        assert!(!hanya_wajah.boleh("card"));
+        // Koreksi petugas dan PKL tidak diatur di sini.
+        assert!(hanya_wajah.boleh("manual"));
+        assert!(hanya_wajah.boleh("pkl"));
+
+        let hanya_barcode = CaraAbsen { wajah: false, qr: false, barcode: true };
+        assert!(hanya_barcode.boleh("card"));
+        assert!(!hanya_barcode.boleh("qr"));
+        assert_eq!(hanya_barcode.daftar(), "barcode");
+        assert_eq!(CaraAbsen::SEMUA.daftar(), "wajah atau QR atau barcode");
     }
 
     #[test]

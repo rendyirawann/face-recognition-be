@@ -4,6 +4,21 @@
 
     <div class="mt-5 mb-10">
 
+            {{-- Pintasan: aturan cara absen punya halamannya sendiri karena bisa
+                 diatur per sekolah dan per kelas, bukan satu nilai global. --}}
+            @can('manage_attendance_method')
+                <a href="{{ route('attendance-methods.index') }}" class="card card-flush border border-gray-200 mb-6 text-hover-primary">
+                    <div class="card-body d-flex align-items-center gap-4 py-5">
+                        <i class="ki-outline ki-scan-barcode fs-2x text-primary"></i>
+                        <div class="flex-grow-1">
+                            <div class="fw-bold fs-5 text-gray-900">Cara Absen: Wajah / QR / Barcode</div>
+                            <div class="text-muted fs-7">Aktifkan atau matikan cara absen untuk semua sekolah, satu sekolah, atau kelas tertentu.</div>
+                        </div>
+                        <i class="ki-outline ki-arrow-right fs-2 text-muted"></i>
+                    </div>
+                </a>
+            @endcan
+
             {{-- Flash Messages --}}
             @if(session('success'))
                 <div class="alert alert-success d-flex align-items-center p-5 mb-6">

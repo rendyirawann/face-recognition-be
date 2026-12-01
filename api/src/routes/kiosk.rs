@@ -25,6 +25,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/kiosk/recognize", post(recognize))
         .route("/kiosk/card", post(card))
+        .route("/kiosk/cara-absen", get(cara_absen))
         .route("/kiosk/heartbeat", post(heartbeat))
         .route("/kiosk/roster", get(roster))
         .route("/kiosk/config", get(config))
@@ -93,6 +94,18 @@ pub async fn card(
     let result = recognition::scan_card(&state, &device, body).await?;
     let message = result.message.clone();
     Ok(ApiResponse::with_message(result, message))
+}
+
+/// Cara absen yang aktif untuk tablet ini (sekolahnya, dan kelasnya bila
+/// tablet kelas tunggal). HANYA petunjuk tampilan — misalnya menyembunyikan
+/// mode QR di layar. Penolakan sesungguhnya terjadi per siswa, menurut
+/// kelas siswa itu, di `recognition::record`.
+pub async fn cara_absen(
+    State(state): State<AppState>,
+    device: AuthDevice,
+) -> ApiResult<ApiResponse<recognition::CaraAbsen>> {
+    let izin = recognition::cara_diizinkan(&state, device.school_id, device.classroom_id).await?;
+    Ok(ApiResponse::new(izin))
 }
 
 /// Denyut nadi perangkat. Balasannya juga menjadi kanal perintah ringan
