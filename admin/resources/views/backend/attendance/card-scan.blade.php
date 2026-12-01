@@ -32,6 +32,25 @@
             .hasil .nama { font-size: clamp(1.6rem, 3vw, 2.3rem); font-weight: 800; color: var(--k-kuat); line-height: 1.15; }
             .hasil #hasilPesan { color: var(--k-teks); }
 
+            /* Panel mode alat scanner. */
+            .jg-scanner { text-align: center; padding: clamp(28px, 6vh, 64px) 16px; border-radius: 20px;
+                          background: var(--k-panel-2); border: 1px dashed var(--k-garis); }
+            .jg-scanner .lingkar { width: 132px; height: 132px; margin: 0 auto 22px; border-radius: 50%;
+                                   display: grid; place-items: center; background: var(--k-panel);
+                                   border: 2px solid var(--k-aksen); position: relative; }
+            .jg-scanner .lingkar::after { content: ""; position: absolute; inset: -10px; border-radius: 50%;
+                                          border: 2px solid var(--k-aksen); opacity: .35; animation: jg-denyut 1.8s ease-out infinite; }
+            .jg-scanner .lingkar i { font-size: 3.6rem; color: var(--k-aksen); }
+            .jg-scanner .judul { font-size: clamp(1.4rem, 2.6vw, 2rem); font-weight: 800; color: var(--k-kuat); }
+            .jg-scanner .sub { color: var(--k-redup); margin-top: 6px; }
+            .jg-pil { display: inline-flex; align-items: center; gap: 8px; margin-top: 18px; padding: 6px 14px;
+                      border-radius: 999px; background: var(--k-panel); border: 1px solid var(--k-garis);
+                      font-size: .85rem; color: var(--k-teks); }
+            .jg-pil .titik { width: 9px; height: 9px; border-radius: 50%; background: var(--k-redup); }
+            .jg-pil.hidup .titik { background: #22c55e; box-shadow: 0 0 0 4px rgba(34,197,94,.2); }
+            @keyframes jg-denyut { from { transform: scale(.9); opacity: .5; } to { transform: scale(1.25); opacity: 0; } }
+            @media (prefers-reduced-motion: reduce) { .jg-scanner .lingkar::after { animation: none; } }
+
             #kodeManual { font-family: Consolas, monospace; letter-spacing: .12em; font-size: 1.05rem; }
             #riwayat td { padding: 10px 6px; }
             #riwayat td:first-child { color: var(--k-redup); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -52,6 +71,24 @@
         <div class="col-lg-7">
             <div class="card card-flush">
                 <div class="card-body">
+                    <div class="d-flex flex-wrap align-items-center gap-3 mb-4">
+                        <span class="text-muted fs-7 fw-semibold">Sumber</span>
+                        <div class="jg-mode jg-sumber" role="group" aria-label="Cara membaca kartu">
+                            <button type="button" data-sumber="kamera"><i class="ki-outline ki-camera fs-5 me-1"></i>Kamera tablet</button>
+                            <button type="button" data-sumber="scanner"><i class="ki-outline ki-scan-barcode fs-5 me-1"></i>Alat scanner</button>
+                        </div>
+                    </div>
+
+                    {{-- Mode alat scanner: kamera dimatikan, layar hanya meminta kartu
+                         didekatkan. Pindaian ditangkap di mana pun fokus berada. --}}
+                    <div id="panelScanner" class="jg-scanner d-none">
+                        <div class="lingkar" aria-hidden="true"><i class="ki-outline ki-scan-barcode"></i></div>
+                        <div class="judul">Dekatkan kartu ke alat scanner</div>
+                        <div class="sub">Barcode batang di kartu langsung terbaca. Tidak perlu menekan apa pun.</div>
+                        <div id="scannerPil" class="jg-pil"><span class="titik"></span><span id="scannerStatus">Menunggu pindaian pertama…</span></div>
+                    </div>
+
+                    <div id="panelKamera">
                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
                         <div class="jg-mode" role="group" aria-label="Jenis kode yang dipindai">
                             <button type="button" data-mode="qr">QR Code</button>
@@ -66,13 +103,14 @@
                         <button id="btnGanti" class="btn btn-light d-none">Ganti kamera</button>
                         <span id="status" class="text-muted fs-7 ms-2"></span>
                     </div>
+                    </div>{{-- #panelKamera --}}
                     <div class="separator my-5"></div>
-                    <label class="form-label fs-7" for="kodeManual">Alat scanner / ketik kode kartu</label>
+                    <label class="form-label fs-7" for="kodeManual">Ketik kode kartu (bila kartu rusak)</label>
                     <form id="formManual" class="d-flex gap-2" autocomplete="off">
-                        <input id="kodeManual" class="form-control" maxlength="64" placeholder="Arahkan scanner, lalu pindai">
+                        <input id="kodeManual" class="form-control" maxlength="64" placeholder="Contoh: 0927D5EA26FE" autocapitalize="characters">
                         <button class="btn btn-light-primary">Kirim</button>
                     </form>
-                    <div class="text-muted fs-8 mt-2">Scanner USB/Bluetooth bekerja seperti keyboard: kolom ini selalu siap menerima hasil pindaian.</div>
+                    <div class="text-muted fs-8 mt-2">Alat scanner USB/Bluetooth tidak perlu kolom ini: pindaiannya ditangkap otomatis, di mode mana pun.</div>
                 </div>
             </div>
         </div>
@@ -148,6 +186,34 @@
         el('hasilMeta').textContent = meta || '';
     }
 
+    // Bunyi umpan balik. Siswa di depan alat scanner sering tidak melihat
+    // layar; bunyi berbeda untuk berhasil dan gagal membuat petugas tahu
+    // tanpa menoleh. AudioContext dibuat saat interaksi pertama (aturan
+    // autoplay peramban); ketikan alat scanner juga terhitung interaksi.
+    let audio = null;
+    function siapkanAudio() {
+        if (audio) return;
+        try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audio = null; }
+    }
+    ['pointerdown', 'keydown'].forEach(function (ev) { document.addEventListener(ev, siapkanAudio, { once: true, capture: true }); });
+    function bunyi(jenis) {
+        if (!audio) return;
+        try {
+            if (audio.state === 'suspended') audio.resume();
+            const nada = jenis === 'ok' ? [880, 1320] : jenis === 'info' ? [660] : [220, 180];
+            nada.forEach(function (f, i) {
+                const o = audio.createOscillator(), g = audio.createGain(), t0 = audio.currentTime + i * 0.13;
+                o.type = jenis === 'gagal' ? 'square' : 'sine';
+                o.frequency.value = f;
+                g.gain.setValueAtTime(0.0001, t0);
+                g.gain.exponentialRampToValueAtTime(0.25, t0 + 0.01);
+                g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.12);
+                o.connect(g); g.connect(audio.destination);
+                o.start(t0); o.stop(t0 + 0.13);
+            });
+        } catch (e) { /* tanpa bunyi pun tetap berjalan */ }
+    }
+
     function catat(nama, pesan) {
         const tr = document.createElement('tr');
         const jam = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -205,6 +271,7 @@
                 tampil('gagal', 'Gagal',
                     ((json && json.message) || ('Server menolak (kode ' + res.status + ')')) + (rinci ? ' — ' + rinci : ''),
                     'Kode terbaca: ' + kode);
+                bunyi('gagal');
                 return;
             }
             const d = (json && json.data) || {};
@@ -214,13 +281,14 @@
                         : (d.action === 'already_recorded' ? 'info' : 'gagal');
             tampil(kelas, nama, d.message || '', s ? (s.classroom_name || '') : '');
             catat(nama, d.message || '');
+            bunyi(kelas);
             if (kelas === 'ok' && navigator.vibrate) navigator.vibrate(120);
         } catch (e) {
             tampil('gagal', 'Tidak terhubung', 'Periksa koneksi internet tablet. ' + (e.message || ''));
+            bunyi('gagal');
         } finally {
             sibuk = false;
             el('kodeManual').value = '';
-            el('kodeManual').focus();
         }
     }
 
@@ -236,9 +304,97 @@
         el('belumPair').classList.remove('d-none');
     });
 
-    // --- Scanner keyboard / ketik manual ---
+    // --- Ketik manual ---
     el('formManual').addEventListener('submit', function (ev) { ev.preventDefault(); kirim(el('kodeManual').value); });
-    el('kodeManual').focus();
+
+    /**
+     * Alat scanner USB/Bluetooth bekerja seperti keyboard: ia "mengetik"
+     * isi barcode dalam beberapa milidetik lalu menekan Enter. Ketikan
+     * secepat itu ditangkap di MANA PUN fokus berada, sehingga kolom ketik
+     * tidak perlu aktif — di tablet, kolom yang aktif memunculkan keyboard
+     * layar yang menutupi separuh layar.
+     *
+     * Manusia mengetik ~150 ms per huruf; alat scanner < 50 ms. Jeda di atas
+     * JEDA_HURUF_MS memulai rangkaian baru. Alat yang disetel tanpa Enter di
+     * akhir tetap ditangkap: rangkaian cepat sepanjang kode kartu dikirim
+     * setelah hening sebentar.
+     */
+    const JEDA_HURUF_MS = 60;
+    let pindai = '', hurufTerakhir = 0, timerPindai = null;
+
+    function kirimDariScanner(isi) {
+        const bersih = String(isi || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+        if (bersih.length < 4) return;              // sisa ketikan, bukan barcode
+        el('scannerPil').classList.add('hidup');
+        el('scannerStatus').textContent = 'Alat scanner terhubung · terakhir membaca '
+            + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        // Kode yang bentuknya bukan kode kartu tetap dikirim: petugas perlu
+        // melihat penolakannya (mis. kartu sekolah lain, atau salah setelan alat).
+        kirim(/^[A-Z0-9]{12}$/.test(bersih) ? bersih : String(isi).trim());
+    }
+
+    document.addEventListener('keydown', function (ev) {
+        // Ketikan di kolom manual diurus formnya sendiri.
+        if (ev.target && ev.target.id === 'kodeManual') return;
+        if (ev.ctrlKey || ev.altKey || ev.metaKey) return;
+
+        const kini = performance.now();
+        if (ev.key === 'Enter' || ev.key === 'Tab') {
+            if (pindai.length >= 4 && kini - hurufTerakhir < 200) {
+                ev.preventDefault();                 // Enter jangan "menekan" tombol yang sedang fokus
+                clearTimeout(timerPindai);
+                const isi = pindai; pindai = '';
+                kirimDariScanner(isi);
+            }
+            pindai = '';
+            return;
+        }
+        if (ev.key.length !== 1) return;
+
+        if (kini - hurufTerakhir > JEDA_HURUF_MS) pindai = '';
+        pindai += ev.key;
+        hurufTerakhir = kini;
+        if (pindai.length > 1) ev.preventDefault();  // huruf kedua dst. pasti dari alat, bukan tombol pintas
+
+        clearTimeout(timerPindai);
+        timerPindai = setTimeout(function () {
+            if (pindai.length >= 12) { const isi = pindai; pindai = ''; kirimDariScanner(isi); }
+            pindai = '';
+        }, 150);
+    }, true);
+
+    // --- Sumber: kamera tablet atau alat scanner ---
+    let sumber = 'kamera';
+    try { sumber = localStorage.getItem('jargon.kartu.sumber') || 'kamera'; } catch (e) { /* abaikan */ }
+    if (sumber !== 'kamera' && sumber !== 'scanner') sumber = 'kamera';
+
+    async function terapkanSumber() {
+        document.querySelectorAll('.jg-sumber button').forEach(function (b) {
+            b.classList.toggle('aktif', b.dataset.sumber === sumber);
+            b.setAttribute('aria-pressed', b.dataset.sumber === sumber ? 'true' : 'false');
+        });
+        el('panelKamera').classList.toggle('d-none', sumber !== 'kamera');
+        el('panelScanner').classList.toggle('d-none', sumber !== 'scanner');
+        if (sumber === 'scanner') {
+            // Kamera dilepas: hemat baterai tablet, dan Absensi Wajah di tab
+            // lain bisa memakainya.
+            try { if (qr && qr.isScanning) await qr.stop(); } catch (e) { /* abaikan */ }
+            el('btnKamera').classList.remove('d-none');
+            tampil('info', 'Siap', 'Dekatkan kartu ke alat scanner.');
+        } else {
+            tampil('info', 'Siap', 'Tunjukkan kartu ke kamera.');
+            mulaiKamera(sumberAktif);
+        }
+    }
+    document.querySelectorAll('.jg-sumber button').forEach(function (b) {
+        b.addEventListener('click', function () {
+            if (b.dataset.sumber === sumber) return;
+            sumber = b.dataset.sumber;
+            try { localStorage.setItem('jargon.kartu.sumber', sumber); } catch (e) { /* abaikan */ }
+            terapkanSumber();
+            b.blur();                                  // agar Enter alat scanner tidak menekan tombol ini
+        });
+    });
 
     // --- Kamera ---
     let qr = null, kamera = [], idx = 0, sumberAktif;
@@ -361,7 +517,7 @@
     // Lepaskan kamera saat meninggalkan halaman, agar Absensi Wajah yang
     // dibuka sesudahnya tidak mendapat NotReadableError.
     window.addEventListener('pagehide', function () { try { if (qr && qr.isScanning) qr.stop(); } catch (e) {} });
-    mulaiKamera();
+    terapkanSumber();
 })();
 </script>
 @endpush
