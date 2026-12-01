@@ -51,7 +51,7 @@
             @keyframes jg-denyut { from { transform: scale(.9); opacity: .5; } to { transform: scale(1.25); opacity: 0; } }
             @media (prefers-reduced-motion: reduce) { .jg-scanner .lingkar::after { animation: none; } }
 
-            #kodeManual { font-family: Consolas, monospace; letter-spacing: .12em; font-size: 1.05rem; }
+            #kodeManual { text-transform: uppercase; font-family: Consolas, monospace; letter-spacing: .12em; font-size: 1.05rem; }
             #riwayat td { padding: 10px 6px; }
             #riwayat td:first-child { color: var(--k-redup); font-variant-numeric: tabular-nums; white-space: nowrap; }
         </style>
@@ -305,7 +305,12 @@
     });
 
     // --- Ketik manual ---
-    el('formManual').addEventListener('submit', function (ev) { ev.preventDefault(); kirim(el('kodeManual').value); });
+    el('kodeManual').addEventListener('input', function () {
+        const k = this, a = k.selectionStart, b = k.selectionEnd;
+        k.value = k.value.toUpperCase();
+        try { k.setSelectionRange(a, b); } catch (e) { /* abaikan */ }
+    });
+    el('formManual').addEventListener('submit', function (ev) { ev.preventDefault(); kirim(el('kodeManual').value.toUpperCase()); });
 
     /**
      * Alat scanner USB/Bluetooth bekerja seperti keyboard: ia "mengetik"
@@ -319,7 +324,7 @@
      * akhir tetap ditangkap: rangkaian cepat sepanjang kode kartu dikirim
      * setelah hening sebentar.
      */
-    const JEDA_HURUF_MS = 60;
+    const JEDA_HURUF_MS = 120;
     let pindai = '', hurufTerakhir = 0, timerPindai = null;
 
     function kirimDariScanner(isi) {
@@ -340,7 +345,7 @@
 
         const kini = performance.now();
         if (ev.key === 'Enter' || ev.key === 'Tab') {
-            if (pindai.length >= 4 && kini - hurufTerakhir < 200) {
+            if (pindai.length >= 4 && kini - hurufTerakhir < 400) {
                 ev.preventDefault();                 // Enter jangan "menekan" tombol yang sedang fokus
                 clearTimeout(timerPindai);
                 const isi = pindai; pindai = '';
@@ -360,7 +365,7 @@
         timerPindai = setTimeout(function () {
             if (pindai.length >= 12) { const isi = pindai; pindai = ''; kirimDariScanner(isi); }
             pindai = '';
-        }, 150);
+        }, 300);
     }, true);
 
     // --- Sumber: kamera tablet atau alat scanner ---
