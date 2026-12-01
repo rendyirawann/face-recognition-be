@@ -131,6 +131,9 @@ pub struct CardScanRequest {
     #[validate(length(min = 8, max = 100, message = "nonce minimal 8 karakter"))]
     pub nonce: String,
     pub direction: Option<ScanDirection>,
+    /// Jenis kode yang terbaca: `qr` atau `barcode`. Kosong bila alat tidak
+    /// memberi tahu; dicatat sebagai `card`.
+    pub format: Option<String>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]

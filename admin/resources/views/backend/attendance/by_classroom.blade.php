@@ -33,6 +33,7 @@
                             <th class="text-center">Izin</th>
                             <th class="text-center">Sakit</th>
                             <th class="text-center">Alfa</th>
+                            <th class="text-center">Cara masuk</th>
                             <th class="text-center">Belum Absen</th>
                             <th class="text-center pe-5">Kehadiran</th>
                         </tr>
@@ -58,6 +59,7 @@
                                 <td class="text-center">{{ $r->izin }}</td>
                                 <td class="text-center">{{ $r->sakit }}</td>
                                 <td class="text-center fw-bold text-danger">{{ $r->alfa }}</td>
+                                <td class="text-center">@include('backend.attendance._cara_absen', ['r' => $r])</td>
                                 <td class="text-center">
                                     @if ($r->belum_absen > 0)
                                         <a href="{{ route('attendances.index', [
@@ -76,7 +78,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="9" class="text-center text-muted py-10 fs-7">
+                                <td colspan="10" class="text-center text-muted py-10 fs-7">
                                     Belum ada kelas aktif untuk sekolah ini.
                                 </td>
                             </tr>
@@ -92,6 +94,10 @@
                                 <td class="text-center">{{ $rows->sum('izin') }}</td>
                                 <td class="text-center">{{ $rows->sum('sakit') }}</td>
                                 <td class="text-center text-danger">{{ $rows->sum('alfa') }}</td>
+                                <td class="text-center">@include('backend.attendance._cara_absen', ['r' => (object) [
+                                    'via_face' => $rows->sum('via_face'), 'via_qr' => $rows->sum('via_qr'),
+                                    'via_barcode' => $rows->sum('via_barcode'), 'via_card' => $rows->sum('via_card'),
+                                ]])</td>
                                 <td class="text-center">{{ $rows->sum('belum_absen') }}</td>
                                 <td class="text-center pe-5">
                                     @php

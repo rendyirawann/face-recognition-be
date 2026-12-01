@@ -746,8 +746,10 @@
                         barisNama.append(lencana);
 
                         const jam = [];
-                        if (it.check_in) jam.push('masuk ' + it.check_in);
-                        if (it.check_out) jam.push('pulang ' + it.check_out);
+                        // Cara absen ikut disebut: siswa yang masuk dengan kartu
+                        // lalu pulang dengan wajah tetap terbaca jelas.
+                        if (it.check_in) jam.push('masuk ' + it.check_in + (it.method_in ? ' (' + it.method_in + ')' : ''));
+                        if (it.check_out) jam.push('pulang ' + it.check_out + (it.method_out ? ' (' + it.method_out + ')' : ''));
 
                         const barisJam = document.createElement('span');
                         barisJam.className = 'text-muted fs-9';

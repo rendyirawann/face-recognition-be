@@ -72,6 +72,7 @@
                                     <th>Masuk</th>
                                     <th>Pulang</th>
                                     <th>Status</th>
+                                    <th>Cara absen</th>
                                     <th>Catatan</th>
                                     @can('delete_attendance')
                                         <th class="pe-5 text-end">Hapus</th>
@@ -89,6 +90,19 @@
                                             @if ($a->late_minutes > 0)
                                                 <span class="text-muted fs-9 d-block">+{{ $a->late_minutes }} menit</span>
                                             @endif
+                                        </td>
+                                        <td>
+                                            <div class="d-flex flex-column gap-1">
+                                                @if ($a->check_in_method)
+                                                    <span class="text-nowrap"><span class="text-muted fs-9 me-1">Masuk</span>{!! $a->check_in_method_badge !!}</span>
+                                                @endif
+                                                @if ($a->check_out_method)
+                                                    <span class="text-nowrap"><span class="text-muted fs-9 me-1">Pulang</span>{!! $a->check_out_method_badge !!}</span>
+                                                @endif
+                                                @if (! $a->check_in_method && ! $a->check_out_method)
+                                                    <span class="text-muted">-</span>
+                                                @endif
+                                            </div>
                                         </td>
                                         <td class="fs-8 text-muted">{{ $a->notes ?? '-' }}</td>
                                         @can('delete_attendance')

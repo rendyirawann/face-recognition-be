@@ -62,6 +62,7 @@
                             <th class="text-center">Izin</th>
                             <th class="text-center">Sakit</th>
                             <th class="text-center">Alfa</th>
+                            <th class="text-center">Cara masuk</th>
                             <th class="text-center">Total Telat</th>
                             <th class="text-center">% Hadir</th>
                         </tr>
@@ -86,12 +87,13 @@
                                 <td class="text-center">{{ $r->izin }}</td>
                                 <td class="text-center">{{ $r->sakit }}</td>
                                 <td class="text-center fw-bold text-danger">{{ $r->alfa }}</td>
+                                <td class="text-center">@include('backend.attendance._cara_absen', ['r' => $r])</td>
                                 <td class="text-center fs-7">{{ $r->total_late }} menit</td>
                                 <td class="text-center"><span class="badge badge-light-{{ $color }}">{{ $pct }}%</span></td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="9" class="text-center text-muted py-10 fs-7">
+                                <td colspan="10" class="text-center text-muted py-10 fs-7">
                                     @if (! $schoolId)
                                         Pilih sekolah terlebih dahulu untuk melihat rekap.
                                     @else

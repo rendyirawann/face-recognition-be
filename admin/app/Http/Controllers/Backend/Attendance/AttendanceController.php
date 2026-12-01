@@ -72,7 +72,7 @@ class AttendanceController extends Controller implements HasMiddleware
             ->select([
                 'attendance_date', 'id', 'student_id', 'student_name', 'student_nis',
                 'classroom_id', 'classroom_name', 'school_name', 'check_in_at',
-                'check_out_at', 'status', 'late_minutes', 'check_in_method',
+                'check_out_at', 'status', 'late_minutes', 'check_in_method', 'check_out_method',
                 'notes', 'notification_status',
             ]);
 
@@ -112,13 +112,19 @@ class AttendanceController extends Controller implements HasMiddleware
 
                 return '<span class="badge badge-light-'.$badge.'">'.$label.'</span>';
             })
-            ->addColumn('method_label', fn ($row) => match ($row->check_in_method) {
-                'face' => '<i class="ki-duotone ki-user-tick text-success fs-5"></i> Wajah',
-                'manual' => '<i class="ki-duotone ki-pencil text-warning fs-5"></i> Manual',
-                'card' => '<i class="ki-duotone ki-scan-barcode text-primary fs-5"></i> Kartu',
-                'pkl' => '<i class="ki-duotone ki-geolocation text-info fs-5"></i> PKL',
-                'import' => 'Impor',
-                default => '-',
+            // Masuk dan pulang ditampilkan terpisah: siswa bisa masuk dengan
+            // wajah lalu pulang dengan kartu, dan keduanya berarti.
+            ->addColumn('method_label', function ($row) {
+                $masuk = Attendance::badgeMetode($row->check_in_method);
+                $pulang = Attendance::badgeMetode($row->check_out_method);
+                if (! $masuk && ! $pulang) {
+                    return '-';
+                }
+
+                return '<div class="d-flex flex-column gap-1">'
+                    .($masuk ? '<span class="text-nowrap"><span class="text-muted fs-9 me-1">Masuk</span>'.$masuk.'</span>' : '')
+                    .($pulang ? '<span class="text-nowrap"><span class="text-muted fs-9 me-1">Pulang</span>'.$pulang.'</span>' : '')
+                    .'</div>';
             })
             ->addColumn('action', fn ($row) => view('backend.attendance._action', ['row' => $row])->render())
             ->rawColumns(['status_badge', 'method_label', 'action'])
@@ -153,6 +159,8 @@ class AttendanceController extends Controller implements HasMiddleware
                 'status_label' => $a->status_label,
                 'badge' => $a->status_badge,
                 'direction' => $a->check_out_at ? 'pulang' : 'masuk',
+                'method_in' => $a->check_in_method ? Attendance::labelMetode($a->check_in_method) : null,
+                'method_out' => $a->check_out_method ? Attendance::labelMetode($a->check_out_method) : null,
             ]),
         ]);
     }
@@ -178,6 +186,10 @@ class AttendanceController extends Controller implements HasMiddleware
                        COUNT(*) FILTER (WHERE status = 'izin')      AS izin,
                        COUNT(*) FILTER (WHERE status = 'sakit')     AS sakit,
                        COUNT(*) FILTER (WHERE status = 'alfa')      AS alfa,
+                       COUNT(id) FILTER (WHERE check_in_method = 'face')    AS via_face,
+                       COUNT(id) FILTER (WHERE check_in_method = 'qr')      AS via_qr,
+                       COUNT(id) FILTER (WHERE check_in_method = 'barcode') AS via_barcode,
+                       COUNT(id) FILTER (WHERE check_in_method = 'card')    AS via_card,
                        COUNT(*)                                     AS tercatat
                 FROM attendances
                 WHERE school_id = ? AND attendance_date = ?
@@ -188,6 +200,8 @@ class AttendanceController extends Controller implements HasMiddleware
                    COALESCE(b.hadir, 0) AS hadir, COALESCE(b.terlambat, 0) AS terlambat,
                    COALESCE(b.izin, 0) AS izin, COALESCE(b.sakit, 0) AS sakit,
                    COALESCE(b.alfa, 0) AS alfa,
+                   COALESCE(b.via_face, 0) AS via_face, COALESCE(b.via_qr, 0) AS via_qr,
+                   COALESCE(b.via_barcode, 0) AS via_barcode, COALESCE(b.via_card, 0) AS via_card,
                    GREATEST(COALESCE(a.total, 0) - COALESCE(b.tercatat, 0), 0) AS belum_absen
             FROM classrooms c
             LEFT JOIN aktif a ON a.classroom_id = c.id
@@ -225,6 +239,10 @@ class AttendanceController extends Controller implements HasMiddleware
                        COUNT(a.id) FILTER (WHERE a.status = 'izin')      AS izin,
                        COUNT(a.id) FILTER (WHERE a.status = 'sakit')     AS sakit,
                        COUNT(a.id) FILTER (WHERE a.status = 'alfa')      AS alfa,
+                       COUNT(a.id) FILTER (WHERE a.check_in_method = 'face')    AS via_face,
+                       COUNT(a.id) FILTER (WHERE a.check_in_method = 'qr')      AS via_qr,
+                       COUNT(a.id) FILTER (WHERE a.check_in_method = 'barcode') AS via_barcode,
+                       COUNT(a.id) FILTER (WHERE a.check_in_method = 'card')    AS via_card,
                        COALESCE(SUM(a.late_minutes), 0)                  AS total_late,
                        (SELECT n FROM hari_efektif)                      AS effective_days
                 FROM students s

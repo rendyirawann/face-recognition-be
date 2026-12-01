@@ -171,6 +171,8 @@
     </script>
     <script src="{{ asset('assets/plugins/global/plugins.bundle.js') }}"></script>
     <script src="{{ asset('assets/js/scripts.bundle.js') }}"></script>
+    {{-- Semua dropdown bisa dicari; aman untuk listener native (lihat berkasnya). --}}
+    <script src="{{ asset('assets/js/jargon-select.js') }}?v={{ filemtime(public_path('assets/js/jargon-select.js')) }}"></script>
     <script src="{{ asset('assets/plugins/custom/fullcalendar/fullcalendar.bundle.js') }}"></script>
     <script src="{{ asset('assets/plugins/custom/datatables/datatables.bundle.js') }}"></script>
     <script src="{{ asset('assets/js/widgets.bundle.js') }}"></script>

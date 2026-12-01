@@ -411,7 +411,12 @@ pub async fn scan_card(
         }, started).await;
     };
 
-    let scan = ScanInfo { method: "card", similarity: None, margin: None, candidates: 0 };
+    let scan = ScanInfo {
+        method: metode_kartu(&req.code, req.format.as_deref()),
+        similarity: None,
+        margin: None,
+        candidates: 0,
+    };
     let outcome = record(state, device, student, &rule, today, now, local_now, req.direction, scan).await?;
     finish(state, device, &meta, outcome, started).await
 }
@@ -437,6 +442,41 @@ fn normalisasi_kode_kartu(mentah: &str) -> String {
         .filter(|c| c.is_ascii_alphanumeric())
         .collect::<String>()
         .to_ascii_uppercase()
+}
+
+/// Nilai `check_in_method` untuk absen kartu.
+///
+/// Awalan AIM dari alat scanner paling bisa dipercaya (`]Q` = QR, `]C`/`]E`/
+/// `]I`/`]A` = barcode batang); sesudah itu jenis yang dilaporkan halaman
+/// (kamera tahu persis jenisnya). Selain itu `card`: tercatat sebagai
+/// kartu, tanpa menebak.
+fn metode_kartu(mentah: &str, format: Option<&str>) -> &'static str {
+    let b = mentah.trim().as_bytes();
+    if b.len() >= 3 && b[0] == b']' {
+        return match b[1].to_ascii_uppercase() {
+            b'Q' | b'd' | b'D' => "qr",
+            _ => "barcode",
+        };
+    }
+    match format.map(|f| f.trim().to_ascii_lowercase()) {
+        Some(f) if f == "qr" => "qr",
+        Some(f) if f == "barcode" => "barcode",
+        _ => "card",
+    }
+}
+
+/// Nama cara absen untuk pesan di layar.
+fn label_metode(m: Option<&str>) -> &'static str {
+    match m {
+        Some("face") => "wajah",
+        Some("qr") => "QR",
+        Some("barcode") => "barcode",
+        Some("card") => "kartu",
+        Some("manual") => "input petugas",
+        Some("pkl") => "absen PKL",
+        Some("import") => "impor",
+        _ => "-",
+    }
 }
 
 /// Cara siswa dikenali, dibawa ke pencatatan dan ke log.
@@ -509,12 +549,13 @@ async fn record(
             action: RecognizeAction::AlreadyRecorded,
             message: if already_checked_in {
                 format!(
-                    "{} sudah absen masuk hari ini pukul {}.",
+                    "{} sudah absen masuk hari ini pukul {} dengan {}. Tidak dicatat lagi.",
                     student.full_name,
                     existing
                         .as_ref()
                         .and_then(|a| util::format_time_wib(a.check_in_at))
-                        .unwrap_or_else(|| "-".into())
+                        .unwrap_or_else(|| "-".into()),
+                    label_metode(existing.as_ref().and_then(|a| a.check_in_method.as_deref()))
                 )
             } else {
                 "Di luar jam absensi.".to_string()
@@ -532,12 +573,13 @@ async fn record(
                 Outcome {
                     action: RecognizeAction::AlreadyRecorded,
                     message: format!(
-                        "{} sudah absen masuk pukul {}.",
+                        "{} sudah absen masuk pukul {} dengan {}. Tidak dicatat lagi.",
                         student.full_name,
                         existing
                             .as_ref()
                             .and_then(|a| util::format_time_wib(a.check_in_at))
-                            .unwrap_or_else(|| "-".into())
+                            .unwrap_or_else(|| "-".into()),
+                        label_metode(existing.as_ref().and_then(|a| a.check_in_method.as_deref()))
                     ),
                     student: Some(student.clone()),
                     attendance: existing.clone(),
@@ -592,7 +634,15 @@ async fn record(
             } else if existing.as_ref().and_then(|a| a.check_out_at).is_some() {
                 Outcome {
                     action: RecognizeAction::AlreadyRecorded,
-                    message: format!("{} sudah absen pulang.", student.full_name),
+                    message: format!(
+                        "{} sudah absen pulang pukul {} dengan {}. Tidak dicatat lagi.",
+                        student.full_name,
+                        existing
+                            .as_ref()
+                            .and_then(|a| util::format_time_wib(a.check_out_at))
+                            .unwrap_or_else(|| "-".into()),
+                        label_metode(existing.as_ref().and_then(|a| a.check_out_method.as_deref()))
+                    ),
                     student: Some(student.clone()),
                     attendance: existing.clone(),
                     similarity: scan.similarity,
@@ -1061,6 +1111,18 @@ mod tests {
         assert_ne!(normalisasi_kode_kartu("0927D5EA26FF"), "0927D5EA26FE");
         // Dua kode yang tergabung tidak dipotong menjadi salah satunya.
         assert_eq!(normalisasi_kode_kartu("0927D5EA26FEA1B2C3D4E5F6").len(), 24);
+    }
+
+    #[test]
+    fn jenis_kode_kartu_tercatat_benar() {
+        assert_eq!(metode_kartu("0927D5EA26FE", Some("qr")), "qr");
+        assert_eq!(metode_kartu("0927D5EA26FE", Some("barcode")), "barcode");
+        assert_eq!(metode_kartu("0927D5EA26FE", None), "card");
+        assert_eq!(metode_kartu("0927D5EA26FE", Some("aneh")), "card");
+        // Awalan AIM dari alat lebih dipercaya daripada laporan halaman.
+        assert_eq!(metode_kartu("]C00927D5EA26FE", Some("qr")), "barcode");
+        assert_eq!(metode_kartu("]Q10927D5EA26FE", None), "qr");
+        assert_eq!(label_metode(Some("face")), "wajah");
     }
 
     #[test]

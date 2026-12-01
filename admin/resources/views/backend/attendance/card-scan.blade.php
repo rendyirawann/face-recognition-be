@@ -234,10 +234,17 @@
      * Ketik manual/alat scanner tidak disaring: petugas perlu melihat
      * penolakannya.
      */
-    function dariKamera(teks) {
+    function dariKamera(teks, hasil) {
         const bersih = String(teks || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
         if (!/^[A-Z0-9]{12}$/.test(bersih)) return;
-        kirim(bersih);
+        // Kamera tahu persis jenis kodenya; dicatat agar rekap bisa
+        // membedakan absen QR dan barcode batang.
+        let jenis = null;
+        try {
+            const f = String(hasil.result.format.formatName || hasil.result.format.format || '');
+            jenis = /QR/i.test(f) ? 'qr' : (f ? 'barcode' : null);
+        } catch (e) { jenis = null; }
+        kirim(bersih, jenis);
     }
 
     /**
@@ -256,19 +263,19 @@
     const antrean = [];
     const MAKS_ANTREAN = 30;
 
-    function kirim(kode) {
+    function kirim(kode, jenis) {
         kode = (kode || '').trim();
         if (!kode) return;
         const sekarang = Date.now();
         if (kode === kodeTerakhir && sekarang - waktuTerakhir < JEDA_KODE_SAMA_MS) return;
-        if (antrean.includes(kode)) return;
+        if (antrean.some(a => a.kode === kode)) return;
         kodeTerakhir = kode; waktuTerakhir = sekarang;
         if (antrean.length >= MAKS_ANTREAN) {
             tampil('gagal', 'Antrean penuh', 'Tunggu sebentar, lalu pindai lagi.');
             bunyi('gagal');
             return;
         }
-        antrean.push(kode);
+        antrean.push({ kode: kode, jenis: jenis || null });
         if (!sibuk) prosesAntrean();
     }
 
@@ -284,14 +291,15 @@
     /** Empat karakter terakhir kode, agar petugas bisa mencocokkan kartu di tangan. */
     const ekor = (kode) => 'Kartu …' + String(kode).slice(-4);
 
-    async function kirimSatu(kode) {
+    async function kirimSatu(item) {
+        const kode = item.kode;
         tampil('info', 'Memeriksa…', ekor(kode) + (antrean.length ? ' · ' + antrean.length + ' menunggu' : ''));
         try {
             const res = await fetch(API + '/v1/kiosk/card', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Accept': 'application/json',
                            'Authorization': 'Device ' + device.device_token },
-                body: JSON.stringify({ code: kode, client_time: new Date().toISOString(), nonce: nonce() })
+                body: JSON.stringify({ code: kode, format: item.jenis, client_time: new Date().toISOString(), nonce: nonce() })
             });
             let json = null;
             try { json = await res.json(); } catch (e) { /* bukan JSON */ }
@@ -368,6 +376,10 @@
     function kirimDariScanner(isi) {
         // Awalan pengenal simbologi AIM (]C0 Code128, ]Q1 QR) dari sebagian
         // merek alat dibuang, sama seperti di API (normalisasi_kode_kartu).
+        const aim = /^\]([A-Za-z])/.exec(String(isi || '').trim());
+        // ]Q = QR; awalan lain = barcode batang. Tanpa awalan: tidak ditebak,
+        // tercatat sebagai "kartu".
+        const jenisAlat = aim ? (/^[QqDd]$/.test(aim[1]) ? 'qr' : 'barcode') : null;
         isi = String(isi || '').trim().replace(/^\][A-Za-z][0-9A-Za-z]/, '');
         const bersih = String(isi || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
         if (bersih.length < 4) return;              // sisa ketikan, bukan barcode
@@ -376,16 +388,16 @@
             + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
         // Kode yang bentuknya bukan kode kartu tetap dikirim: petugas perlu
         // melihat penolakannya (mis. kartu sekolah lain, atau salah setelan alat).
-        if (/^[A-Z0-9]{12}$/.test(bersih)) { kirim(bersih); return; }
+        if (/^[A-Z0-9]{12}$/.test(bersih)) { kirim(bersih, jenisAlat); return; }
         // Dua kartu dipindai beruntun oleh alat tanpa Enter: kodenya
         // menempel. Hanya dipisah bila tanpa awalan apa pun dan panjangnya
         // pas kelipatan 12; selain itu dikirim apa adanya agar server menolak
         // dengan alasan yang terlihat, bukan ditebak.
         if (/^[A-Za-z0-9]+$/.test(String(isi).trim()) && bersih.length % 12 === 0) {
-            for (let i = 0; i < bersih.length; i += 12) kirim(bersih.slice(i, i + 12));
+            for (let i = 0; i < bersih.length; i += 12) kirim(bersih.slice(i, i + 12), jenisAlat);
             return;
         }
-        kirim(String(isi).trim());
+        kirim(String(isi).trim(), jenisAlat);
     }
 
     document.addEventListener('keydown', function (ev) {

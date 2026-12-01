@@ -117,6 +117,49 @@ class Attendance extends Model
         };
     }
 
+    /**
+     * Cara absen -> [label, ikon keenthemes, warna badge].
+     *
+     * Satu tempat untuk seluruh dashboard, agar Data Absensi, detail siswa,
+     * dan layar kios menyebut cara yang sama dengan kata yang sama.
+     */
+    public const METODE = [
+        'face' => ['Wajah', 'ki-user-tick', 'success'],
+        'qr' => ['QR', 'ki-scan-barcode', 'primary'],
+        'barcode' => ['Barcode', 'ki-barcode', 'info'],
+        'card' => ['Kartu', 'ki-scan-barcode', 'primary'],
+        'manual' => ['Manual', 'ki-pencil', 'warning'],
+        'pkl' => ['PKL', 'ki-geolocation', 'dark'],
+        'import' => ['Impor', 'ki-file-up', 'secondary'],
+    ];
+
+    public static function labelMetode(?string $metode): string
+    {
+        return self::METODE[$metode][0] ?? '-';
+    }
+
+    /** Badge kecil cara absen; string kosong bila tidak ada. */
+    public static function badgeMetode(?string $metode): string
+    {
+        if (! $metode || ! isset(self::METODE[$metode])) {
+            return '';
+        }
+        [$label, $ikon, $warna] = self::METODE[$metode];
+
+        return '<span class="badge badge-light-'.$warna.' fs-9 fw-semibold gap-1" title="Absen dengan '.e($label).'">'
+            .'<i class="ki-outline '.$ikon.' fs-7 text-'.$warna.'"></i>'.e($label).'</span>';
+    }
+
+    public function getCheckInMethodBadgeAttribute(): string
+    {
+        return self::badgeMetode($this->check_in_method);
+    }
+
+    public function getCheckOutMethodBadgeAttribute(): string
+    {
+        return self::badgeMetode($this->check_out_method);
+    }
+
     public function getCheckInTimeAttribute(): string
     {
         return $this->check_in_at ? $this->check_in_at->timezone(config('app.timezone'))->format('H:i') : '-';
