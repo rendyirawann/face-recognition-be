@@ -240,15 +240,52 @@
         kirim(bersih);
     }
 
-    async function kirim(kode) {
+    /**
+     * ANTREAN, bukan "buang bila sibuk".
+     *
+     * Versi sebelumnya membuang pindaian yang datang saat pindaian lain masih
+     * dikirim. Di antrean pagi itu berbahaya: siswa B memindai kartunya
+     * sementara layar masih hijau dengan nama siswa A, kartunya dibuang
+     * diam-diam, dan B pergi mengira absennya tercatat. Sekarang setiap
+     * pindaian masuk antrean dan diproses berurutan; layar selalu
+     * menampilkan nama dari JAWABAN SERVER untuk kode itu, bukan tebakan.
+     *
+     * Kartu yang sama dalam 5 detik tetap diabaikan (kartu yang masih di
+     * depan kamera terbaca di setiap bingkai).
+     */
+    const antrean = [];
+    const MAKS_ANTREAN = 30;
+
+    function kirim(kode) {
         kode = (kode || '').trim();
-        if (!kode || sibuk) return;
+        if (!kode) return;
         const sekarang = Date.now();
         if (kode === kodeTerakhir && sekarang - waktuTerakhir < JEDA_KODE_SAMA_MS) return;
+        if (antrean.includes(kode)) return;
         kodeTerakhir = kode; waktuTerakhir = sekarang;
+        if (antrean.length >= MAKS_ANTREAN) {
+            tampil('gagal', 'Antrean penuh', 'Tunggu sebentar, lalu pindai lagi.');
+            bunyi('gagal');
+            return;
+        }
+        antrean.push(kode);
+        if (!sibuk) prosesAntrean();
+    }
 
+    async function prosesAntrean() {
         sibuk = true;
-        tampil('info', 'Memeriksa…', kode);
+        try {
+            while (antrean.length) await kirimSatu(antrean.shift());
+        } finally {
+            sibuk = false;
+        }
+    }
+
+    /** Empat karakter terakhir kode, agar petugas bisa mencocokkan kartu di tangan. */
+    const ekor = (kode) => 'Kartu …' + String(kode).slice(-4);
+
+    async function kirimSatu(kode) {
+        tampil('info', 'Memeriksa…', ekor(kode) + (antrean.length ? ' · ' + antrean.length + ' menunggu' : ''));
         try {
             const res = await fetch(API + '/v1/kiosk/card', {
                 method: 'POST',
@@ -280,15 +317,15 @@
             const nama = s ? s.full_name : 'Tidak dikenal';
             const kelas = (d.action === 'checked_in' || d.action === 'checked_out') ? 'ok'
                         : (d.action === 'already_recorded' ? 'info' : 'gagal');
-            tampil(kelas, nama, d.message || '', s ? (s.classroom_name || '') : '');
+            tampil(kelas, nama, d.message || '',
+                   [s ? s.classroom_name : null, ekor(kode)].filter(Boolean).join(' · '));
             catat(nama, d.message || '');
             bunyi(kelas);
             if (kelas === 'ok' && navigator.vibrate) navigator.vibrate(120);
         } catch (e) {
-            tampil('gagal', 'Tidak terhubung', 'Periksa koneksi internet tablet. ' + (e.message || ''));
+            tampil('gagal', 'Tidak terhubung', 'Periksa koneksi internet tablet. ' + (e.message || ''), ekor(kode) + ' belum tercatat');
             bunyi('gagal');
         } finally {
-            sibuk = false;
             el('kodeManual').value = '';
         }
     }
@@ -329,6 +366,9 @@
     let pindai = '', hurufTerakhir = 0, timerPindai = null;
 
     function kirimDariScanner(isi) {
+        // Awalan pengenal simbologi AIM (]C0 Code128, ]Q1 QR) dari sebagian
+        // merek alat dibuang, sama seperti di API (normalisasi_kode_kartu).
+        isi = String(isi || '').trim().replace(/^\][A-Za-z][0-9A-Za-z]/, '');
         const bersih = String(isi || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
         if (bersih.length < 4) return;              // sisa ketikan, bukan barcode
         el('scannerPil').classList.add('hidup');
@@ -336,7 +376,16 @@
             + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
         // Kode yang bentuknya bukan kode kartu tetap dikirim: petugas perlu
         // melihat penolakannya (mis. kartu sekolah lain, atau salah setelan alat).
-        kirim(/^[A-Z0-9]{12}$/.test(bersih) ? bersih : String(isi).trim());
+        if (/^[A-Z0-9]{12}$/.test(bersih)) { kirim(bersih); return; }
+        // Dua kartu dipindai beruntun oleh alat tanpa Enter: kodenya
+        // menempel. Hanya dipisah bila tanpa awalan apa pun dan panjangnya
+        // pas kelipatan 12; selain itu dikirim apa adanya agar server menolak
+        // dengan alasan yang terlihat, bukan ditebak.
+        if (/^[A-Za-z0-9]+$/.test(String(isi).trim()) && bersih.length % 12 === 0) {
+            for (let i = 0; i < bersih.length; i += 12) kirim(bersih.slice(i, i + 12));
+            return;
+        }
+        kirim(String(isi).trim());
     }
 
     document.addEventListener('keydown', function (ev) {

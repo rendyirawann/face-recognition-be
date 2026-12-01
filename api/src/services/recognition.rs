@@ -381,14 +381,7 @@ pub async fn scan_card(
             Outcome::rejected("holiday", format!("Hari ini libur: {name}.")), started).await;
     }
 
-    // Pemindai menambahkan spasi, huruf kecil, atau awalan "]Q1" pada
-    // sebagian merek. Yang dicocokkan hanya huruf dan angka.
-    let code: String = req
-        .code
-        .chars()
-        .filter(|c| c.is_ascii_alphanumeric())
-        .collect::<String>()
-        .to_ascii_uppercase();
+    let code = normalisasi_kode_kartu(&req.code);
 
     // Dibatasi ke sekolah tablet ini: kartu sekolah lain tidak dikenali,
     // walau kodenya kebetulan ada.
@@ -421,6 +414,29 @@ pub async fn scan_card(
     let scan = ScanInfo { method: "card", similarity: None, margin: None, candidates: 0 };
     let outcome = record(state, device, student, &rule, today, now, local_now, req.direction, scan).await?;
     finish(state, device, &meta, outcome, started).await
+}
+
+/// Bentuk baku kode kartu sebelum dicocokkan.
+///
+/// Pencocokan di basis data PERSIS (`card_code = $1`), bukan kemiripan:
+/// kode yang salah satu hurufnya berbeda tidak akan pernah menunjuk siswa
+/// lain, hanya ditolak. Fungsi ini hanya membuang yang bukan bagian kode:
+///
+/// * awalan pengenal simbologi AIM (`]C0` Code128, `]Q1` QR, dst.) yang
+///   ditambahkan sebagian merek alat scanner — TANPA dibuang, huruf `C0`
+///   ikut menempel di depan kode;
+/// * spasi, tanda hubung, dan karakter kendali;
+/// * huruf kecil (CapsLock atau tata letak keyboard alat) -> kapital.
+fn normalisasi_kode_kartu(mentah: &str) -> String {
+    let s = mentah.trim();
+    let s = match s.as_bytes() {
+        [b']', a, _, ..] if a.is_ascii_alphabetic() => &s[3..],
+        _ => s,
+    };
+    s.chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .collect::<String>()
+        .to_ascii_uppercase()
 }
 
 /// Cara siswa dikenali, dibawa ke pencatatan dan ke log.
@@ -1029,6 +1045,22 @@ mod tests {
         let msg = greeting("Budi Santoso", AttendanceStatus::Hadir, 0);
         assert!(msg.contains("berhasil"));
         assert!(!msg.contains("terlambat"));
+    }
+
+    #[test]
+    fn kode_kartu_dibakukan_tanpa_mengubah_isinya() {
+        assert_eq!(normalisasi_kode_kartu("0927D5EA26FE"), "0927D5EA26FE");
+        assert_eq!(normalisasi_kode_kartu("0927d5ea26fe"), "0927D5EA26FE");
+        assert_eq!(normalisasi_kode_kartu("  0927-D5EA-26FE
+"), "0927D5EA26FE");
+        // Awalan AIM dari alat scanner dibuang, bukan ikut menempel.
+        assert_eq!(normalisasi_kode_kartu("]C00927D5EA26FE"), "0927D5EA26FE");
+        assert_eq!(normalisasi_kode_kartu("]Q10927D5EA26FE"), "0927D5EA26FE");
+        // Satu huruf berbeda tetap kode berbeda: tidak ada pembulatan ke
+        // kode terdekat yang bisa menunjuk siswa lain.
+        assert_ne!(normalisasi_kode_kartu("0927D5EA26FF"), "0927D5EA26FE");
+        // Dua kode yang tergabung tidak dipotong menjadi salah satunya.
+        assert_eq!(normalisasi_kode_kartu("0927D5EA26FEA1B2C3D4E5F6").len(), 24);
     }
 
     #[test]
