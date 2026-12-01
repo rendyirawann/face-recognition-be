@@ -51,6 +51,7 @@
             @keyframes jg-denyut { from { transform: scale(.9); opacity: .5; } to { transform: scale(1.25); opacity: 0; } }
             @media (prefers-reduced-motion: reduce) { .jg-scanner .lingkar::after { animation: none; } }
 
+            #kodeManual::placeholder { text-transform: none; }
             #kodeManual { text-transform: uppercase; font-family: Consolas, monospace; letter-spacing: .12em; font-size: 1.05rem; }
             #riwayat td { padding: 10px 6px; }
             #riwayat td:first-child { color: var(--k-redup); font-variant-numeric: tabular-nums; white-space: nowrap; }
