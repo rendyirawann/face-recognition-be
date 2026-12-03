@@ -168,9 +168,18 @@ class AttendanceController extends Controller implements HasMiddleware
     public function byClassroom(Request $request): View
     {
         $schoolId = Tenant::currentSchoolId($request->query('school_id'));
-        abort_if($schoolId === null, 400, 'Pilih sekolah terlebih dahulu.');
-
         $date = $this->singleDate($request);
+
+        // Belum memilih sekolah (akun tingkat atas): tampilkan halamannya
+        // dengan ajakan memilih, bukan galat 400 yang terlihat seperti rusak.
+        if ($schoolId === null) {
+            return view('backend.attendance.by_classroom', [
+                'rows' => collect(),
+                'date' => $date,
+                'schoolId' => null,
+                'schools' => Tenant::isProvinceScope() ? Tenant::selectableSchools() : collect(),
+            ]);
+        }
 
         $rows = collect(DB::select("
             WITH aktif AS (

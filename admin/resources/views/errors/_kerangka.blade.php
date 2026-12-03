@@ -163,7 +163,7 @@
         </div>
 
         <div class="kaki">
-            Jargon GO &middot; SMKS Sinar Husni
+            {{ $appSettings['app_name'] ?? 'Jargon GO' }} &middot; {{ $appSettings['site_name'] ?? 'Absensi Sekolah' }}
         </div>
     </div>
 </body>

@@ -71,7 +71,12 @@
             || el.hasAttribute('data-control')
             || el.hasAttribute('data-kt-select2')
             || el.hasAttribute('data-no-search')
-            || el.closest('.dataTables_length, .dt-length, .jg-kios, .select2-container');
+            || el.closest('.dataTables_length, .dt-length, .jg-kios, .select2-container')
+            // Pilihan jumlah baris DataTables: selalu ber-aria-controls ke
+            // tabelnya dan bernama <id>_length. Berisi 4 angka; pencarian
+            // tidak berguna dan melebar merusak baris "Tampilkan 25 baris".
+            || el.hasAttribute('aria-controls')
+            || /_length$/.test(el.name || '');
     }
 
     function lebar(el) {
@@ -93,7 +98,9 @@
                 minimumResultsForSearch: 0,
                 placeholder: kosong ? (kosong.textContent || '').trim() : undefined,
                 allowClear: false,
-                selectionCssClass: el.classList.contains('form-select-sm') ? 'form-select-sm' : '',
+                // selectionCssClass TIDAK disetel: bawaan Metronic ':all:' menyalin
+                // kelas form-select dari <select> asli. Menimpanya membuat
+                // dropdown kehilangan bingkai dan latar.
                 language: {
                     noResults: function () { return 'Tidak ditemukan'; },
                     searching: function () { return 'Mencari…'; }

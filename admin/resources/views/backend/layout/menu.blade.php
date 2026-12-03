@@ -149,7 +149,7 @@
         @endif
 
         {{-- -------------------------------------------------------- PKL --}}
-        @if ($can('view_pkl'))
+        @if ($can('view_pkl') && \App\Support\Tenant::adaJenjang('SMK'))
             <div class="menu-item me-0 me-lg-1 {{ $is('admin/pkl*') ? 'here show menu-here-bg' : '' }}">
                 <a class="menu-link py-3" href="{{ route('pkl.index') }}">
                     <span class="menu-icon">

@@ -79,7 +79,7 @@
                         @empty
                             <tr>
                                 <td colspan="10" class="text-center text-muted py-10 fs-7">
-                                    Belum ada kelas aktif untuk sekolah ini.
+                                    {{ $schoolId ? 'Belum ada kelas aktif untuk sekolah ini.' : 'Pilih sekolah di kanan atas untuk melihat rekap per kelas.' }}
                                 </td>
                             </tr>
                         @endforelse

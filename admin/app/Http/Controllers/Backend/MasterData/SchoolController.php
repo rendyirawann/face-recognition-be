@@ -38,7 +38,7 @@ class SchoolController extends Controller implements HasMiddleware
     public function index(): View
     {
         return view('backend.master.school.index', [
-            'regions' => Region::orderBy('name')->get(['id', 'name']),
+            'regions' => $this->pilihanWilayah(),
             'jenjangList' => School::JENJANG,
         ]);
     }
@@ -105,7 +105,7 @@ class SchoolController extends Controller implements HasMiddleware
     {
         return view('backend.master.school.form', [
             'school' => new School(),
-            'regions' => Region::orderBy('name')->get(['id', 'name']),
+            'regions' => $this->pilihanWilayah(),
         ]);
     }
 
@@ -147,7 +147,7 @@ class SchoolController extends Controller implements HasMiddleware
 
         return view('backend.master.school.form', [
             'school' => $school,
-            'regions' => Region::orderBy('name')->get(['id', 'name']),
+            'regions' => $this->pilihanWilayah(),
         ]);
     }
 
@@ -217,5 +217,14 @@ class SchoolController extends Controller implements HasMiddleware
         // NPSN disertakan karena nama sekolah sering sama persis
         // ("SD Negeri 1") di kabupaten berbeda.
         return Str::slug(Str::limit($name, 180, '')).'-'.trim($npsn);
+    }
+
+    /**
+     * Pilihan Kabupaten/Kota: hanya kabupaten/kota, bukan provinsi atau
+     * Cabang Dinas (sekolah tidak pernah menunjuk keduanya langsung).
+     */
+    private function pilihanWilayah()
+    {
+        return Region::whereIn('kind', ['kabupaten', 'kota'])->orderBy('name')->get(['id', 'name']);
     }
 }

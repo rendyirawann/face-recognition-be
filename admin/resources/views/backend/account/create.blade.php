@@ -146,7 +146,7 @@
                     <div class="card-header pt-5"><h3 class="card-title fw-bold">Sekolah</h3></div>
                     <div class="card-body pt-3">
                         <select name="school_id" class="form-select form-select-sm">
-                            <option value="">&mdash; tanpa sekolah (tingkat provinsi) &mdash;</option>
+                            <option value="">&mdash; tanpa sekolah (semua sekolah) &mdash;</option>
                             @foreach ($schools as $s)
                                 <option value="{{ $s->id }}" {{ old('school_id') === $s->id ? 'selected' : '' }}>
                                     {{ $s->name }}

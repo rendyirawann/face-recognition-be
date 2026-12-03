@@ -86,7 +86,7 @@
 
             <div class="jg-auth__aside">
                 <img class="jg-auth__logo-watermark" src="{{ asset('assets/media/logos/' . $siteLogo) }}" alt="" />
-                <h2>Absensi Wajah<br>SMKS Sinar Husni</h2>
+                <h2>{{ $appSettings['site_name'] ?? 'Absensi Sekolah' }}</h2>
                 <p>
                     Satu pintu untuk kehadiran siswa, perangkat tablet sekolah, dan
                     laporan harian sekolah.

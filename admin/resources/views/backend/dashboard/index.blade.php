@@ -9,7 +9,7 @@
         <div>
             <h2 class="fw-bold text-gray-900 mb-1">
                 @if ($isProvince && ! $schoolId)
-                    Ikhtisar SMKS Sinar Husni
+                    Ikhtisar Semua Sekolah
                 @else
                     {{ $school?->name ?? 'Dashboard' }}
                 @endif
@@ -339,7 +339,11 @@
     </div>
 
     {{-- ====== Perbandingan wilayah: hanya cakupan provinsi (Disdik) ====== --}}
-    @if ($isProvince && ! $schoolId && isset($capdisRates))
+    {{-- Hanya bila ada lebih dari satu wilayah untuk dibandingkan. Sekolah
+         SD/SMP satu kabupaten berada di satu wilayah saja; tabel satu baris
+         tidak membandingkan apa pun, dan perbandingan antarsekolah sudah ada
+         di panel Perlu Perhatian / Kehadiran Terbaik. --}}
+    @if ($isProvince && ! $schoolId && isset($capdisRates) && $capdisRates->count() > 1)
         <div class="card card-flush mb-5 border border-gray-200">
             <div class="card-header pt-5">
                 <h3 class="card-title fw-bold">Kehadiran per Cabang Dinas</h3>

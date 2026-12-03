@@ -211,8 +211,18 @@ class Tenant
     {
         $user = Auth::user();
 
+        // Hanya Cabang Dinas yang benar-benar membawahi sekolah. Database
+        // yang berisi sekolah SD/SMP kabupaten (bukan SMA/SMK provinsi)
+        // tidak punya satu pun, dan pemilih wilayah lalu tidak dirender —
+        // alih-alih menawarkan empat belas wilayah kosong.
         $query = Region::query()
             ->where('kind', 'cabang_dinas')
+            // Sekolah menunjuk kabupaten/kota, yang menunjuk Cabang Dinas.
+            ->whereExists(fn ($q) => $q->selectRaw('1')->from('schools')
+                ->join('regions as kab', 'kab.id', '=', 'schools.region_id')
+                ->whereNull('schools.deleted_at')
+                ->where(fn ($w) => $w->whereColumn('kab.parent_id', 'regions.id')
+                    ->orWhereColumn('schools.region_id', 'regions.id')))
             ->orderBy('name');
 
         if (! self::isProvinceScope()) {
@@ -292,6 +302,30 @@ class Tenant
         }
 
         return $query->get(['schools.id', 'schools.name', 'schools.npsn', 'schools.jenjang']);
+    }
+
+    /**
+     * Apakah ada sekolah berjenjang tertentu dalam cakupan akun ini.
+     *
+     * Dipakai untuk menyembunyikan menu yang hanya berarti bagi jenjang
+     * tertentu — PKL hanya ada di SMK; menampilkannya kepada SD/SMP hanya
+     * menambah menu kosong.
+     */
+    public static function adaJenjang(string $jenjang): bool
+    {
+        $user = Auth::user();
+        if (! $user) {
+            return false;
+        }
+
+        return Cache::remember("tenant:jenjang:{$jenjang}:{$user->id}", now()->addMinutes(10), function () use ($jenjang) {
+            $ids = self::schoolIds();
+
+            return \Illuminate\Support\Facades\DB::table('schools')
+                ->whereNull('deleted_at')->where('jenjang', $jenjang)
+                ->when($ids !== null, fn ($q) => $q->whereIn('id', $ids ?: ['00000000-0000-0000-0000-000000000000']))
+                ->exists();
+        });
     }
 
     public static function forgetCache(?string $userId = null): void

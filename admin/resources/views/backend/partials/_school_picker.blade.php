@@ -48,7 +48,7 @@
                 data-control="select2" data-placeholder="Ketik nama sekolah atau NPSN">
             @if ($allowAll ?? true)
                 <option value="all" {{ $schoolId ? '' : 'selected' }}>
-                    {{ $capdisId ? '— Seluruh sekolah wilayah ini —' : '— Seluruh Provinsi —' }}
+                    {{ $capdisId ? '— Seluruh sekolah wilayah ini —' : '— Semua sekolah —' }}
                 </option>
             @else
                 <option value="">— Pilih sekolah —</option>

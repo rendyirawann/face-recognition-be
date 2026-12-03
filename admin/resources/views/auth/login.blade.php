@@ -20,7 +20,7 @@
                         <img alt="Logo" src="{{ asset('assets/media/logos/' . ($appSettings['site_logo'] ?? 'base-logo.png')) }}" />
                         <div>
                             <div class="jg-auth__brand-name">{{ $appSettings['site_name'] ?? 'Jargon GO' }}</div>
-                            <div class="jg-auth__brand-sub">SMKS Sinar Husni</div>
+                            <div class="jg-auth__brand-sub">{{ $appSettings['app_tagline'] ?? 'Absensi wajah, QR, dan barcode siswa' }}</div>
                         </div>
                     </div>
 

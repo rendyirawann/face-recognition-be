@@ -178,7 +178,7 @@
                             <div class="col-8">
                                 <label class="form-label required">Nama kelas</label>
                                 <input type="text" name="name" class="form-control form-control-sm" required
-                                       placeholder="X IPA 1" maxlength="60" value="{{ old('name') }}">
+                                       placeholder="mis. 1A, VII A, X TKJ 1" maxlength="60" value="{{ old('name') }}">
                             </div>
                             <div class="col-4">
                                 <label class="form-label required">Tingkat</label>
@@ -188,7 +188,7 @@
                             <div class="col-8">
                                 <label class="form-label">Jurusan</label>
                                 <input type="text" name="major" class="form-control form-control-sm"
-                                       placeholder="IPA / IPS / TKJ" maxlength="60" value="{{ old('major') }}">
+                                       placeholder="Kosongkan untuk SD/SMP" maxlength="60" value="{{ old('major') }}">
                             </div>
                             <div class="col-4">
                                 <label class="form-label">Kapasitas</label>

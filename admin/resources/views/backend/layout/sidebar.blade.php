@@ -17,7 +17,7 @@
         <a href="{{ route('dashboard') }}" class="mb-4">
             <img alt="Logo" src="{{ asset('assets/media/logos/' . $siteLogo) }}" class="h-40px" />
         </a>
-        <h5 class="fw-bold text-gray-800 mb-0 fs-6 text-center">{{ $appSettings['site_name'] ?? 'Absensi SMKS Sinar Husni' }}</h5>
+        <h5 class="fw-bold text-gray-800 mb-0 fs-6 text-center">{{ $appSettings['site_name'] ?? 'Absensi Sekolah' }}</h5>
         <span class="text-muted fs-8 text-center">{{ $u?->scope_label }}</span>
     </div>
     <!--end::Sidebar Header-->
@@ -199,7 +199,7 @@
             @endif
 
             <!--begin::Section: Akademik-->
-            @if ($can('view_pkl'))
+            @if ($can('view_pkl') && \App\Support\Tenant::adaJenjang('SMK'))
                 <div class="menu-item pt-5">
                     <div class="menu-content"><span class="menu-heading fw-bold text-uppercase fs-7">Akademik</span></div>
                 </div>

@@ -114,7 +114,7 @@
                                 </td>
                                 <td class="fs-8">{{ $a->role_label }}</td>
                                 <td class="fs-8 text-muted">
-                                    {{ $a->school->name ?? ($a->hasRole('orang_tua') ? 'mengikuti sekolah anaknya' : 'Provinsi') }}
+                                    {{ $a->school->name ?? ($a->hasRole('orang_tua') ? 'mengikuti sekolah anaknya' : 'Semua sekolah') }}
                                 </td>
                                 <td class="pe-5">
                                     @if (! $a->is_active)
