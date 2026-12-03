@@ -7,6 +7,7 @@ use App\Models\Classroom;
 use App\Models\FaceEnrollment;
 use App\Models\Student;
 use App\Services\AbsensiApi;
+use App\Support\CaraAbsenKios;
 use App\Support\Tenant;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\JsonResponse;
@@ -125,8 +126,14 @@ class FaceEnrollmentController extends Controller implements HasMiddleware
      * pairing lahir dan tinggal di browser. Yang dikirim ke view hanya
      * alamat API publik dan versi model.
      */
-    public function scan(): View
+    public function scan(): View|RedirectResponse
     {
+        // Sekolah yang hanya memakai kartu langsung ke Absensi Kartu. Akun
+        // tablet mendarat di sini setelah login (DashboardAdminController).
+        if (! CaraAbsenKios::untukPengguna()['wajah']) {
+            return redirect()->route('attendance-card.scan');
+        }
+
         return view('backend.biometric.scan', [
             // Alamat yang dipanggil BROWSER, jadi harus alamat publik —
             // bukan `http://api:8080` yang hanya berarti sesuatu di dalam

@@ -58,13 +58,20 @@
         </style>
     @endpush
 
-    {{-- Belum dipasangkan: pairing dilakukan di halaman Absensi Wajah dan
-         berlaku juga di sini (kunci localStorage yang sama). --}}
+    {{-- Belum dipasangkan: pairing langsung di sini. Hasilnya disimpan di
+         kunci localStorage yang sama dengan Absensi Wajah, jadi satu kali
+         pairing berlaku untuk kedua halaman. --}}
     <div id="belumPair" class="card card-flush d-none">
         <div class="card-body text-center py-10">
             <div class="fs-3 fw-bold mb-3">Tablet ini belum dipasangkan</div>
-            <p class="text-muted">Pasangkan sekali di halaman Absensi Wajah dengan kode 8 digit dari menu Perangkat Tablet. Setelah itu halaman ini langsung bisa dipakai.</p>
-            <a href="{{ route('biometric.scan') }}" class="btn btn-primary">Buka Absensi Wajah untuk pairing</a>
+            <p class="text-muted mb-6">Buat perangkat di menu <strong>Perangkat Tablet</strong>, lalu masukkan kode pairing 8 digitnya di sini. Cukup sekali.</p>
+            <form id="formPair" class="d-flex flex-wrap justify-content-center gap-2 mx-auto" style="max-width: 420px" autocomplete="off">
+                <label class="visually-hidden" for="pairCode">Kode pairing</label>
+                <input id="pairCode" class="form-control form-control-lg text-center flex-grow-1" style="min-width: 0; flex-basis: 200px; letter-spacing: .2em; font-family: Consolas, monospace"
+                       inputmode="numeric" maxlength="8" placeholder="12345678">
+                <button id="btnPair" class="btn btn-primary btn-lg">Pasangkan</button>
+            </form>
+            <div id="pairError" class="text-danger fs-7 mt-3 d-none" role="alert"></div>
         </div>
     </div>
 
@@ -164,8 +171,42 @@
     let device = null;
     try { device = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch (e) { device = null; }
 
+    // --- Pairing (sama dengan Absensi Wajah: POST /v1/devices/pair) ---
+    el('formPair').addEventListener('submit', async function (ev) {
+        ev.preventDefault();
+        const code = el('pairCode').value.trim();
+        const galat = (pesan) => { el('pairError').textContent = pesan; el('pairError').classList.remove('d-none'); };
+        el('pairError').classList.add('d-none');
+        if (!/^[0-9]{8}$/.test(code)) { galat('Kode pairing harus 8 digit angka.'); return; }
+
+        el('btnPair').disabled = true;
+        try {
+            const res = await fetch(API + '/v1/devices/pair', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                body: JSON.stringify({
+                    pairing_code: code,
+                    app_version: 'web-admin',
+                    os_version: navigator.userAgent.slice(0, 60),
+                    hardware_id: 'browser-' + (navigator.userAgent.length * 7919)
+                })
+            });
+            let json = null;
+            try { json = await res.json(); } catch (e) { /* bukan JSON */ }
+            if (!res.ok) throw new Error((json && json.message) || ('Gagal (kode ' + res.status + ')'));
+            localStorage.setItem(STORE_KEY, JSON.stringify(json.data));
+            // Muat ulang: halaman (dan petunjuk cara absen di header)
+            // dimulai bersih dengan perangkat yang baru.
+            location.reload();
+        } catch (e) {
+            galat(e.message || String(e));
+            el('btnPair').disabled = false;
+        }
+    });
+
     if (!device || !device.device_token) {
         el('belumPair').classList.remove('d-none');
+        el('pairCode').focus();
         return;
     }
     el('panelScan').classList.remove('d-none');
@@ -306,7 +347,10 @@
 
             if (res.status === 401) {
                 localStorage.removeItem(STORE_KEY);
-                tampil('gagal', 'Perangkat tidak dikenal', 'Token tablet sudah dicabut. Pasangkan ulang di Absensi Wajah.');
+                tampil('gagal', 'Perangkat tidak dikenal', 'Token tablet sudah dicabut. Masukkan kode pairing baru.');
+                try { if (qr && qr.isScanning) await qr.stop(); } catch (e) { /* abaikan */ }
+                el('panelScan').classList.add('d-none');
+                el('belumPair').classList.remove('d-none');
                 return;
             }
             if (!res.ok) {
@@ -402,7 +446,7 @@
 
     document.addEventListener('keydown', function (ev) {
         // Ketikan di kolom manual diurus formnya sendiri.
-        if (ev.target && ev.target.id === 'kodeManual') return;
+        if (ev.target && (ev.target.id === 'kodeManual' || ev.target.id === 'pairCode')) return;
         if (ev.ctrlKey || ev.altKey || ev.metaKey) return;
 
         const kini = performance.now();

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Backend\Attendance;
 
 use App\Http\Controllers\Controller;
+use App\Support\CaraAbsenKios;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\View\View;
@@ -26,8 +28,13 @@ class CardScanController extends Controller implements HasMiddleware
         ];
     }
 
-    public function scan(): View
+    public function scan(): View|RedirectResponse
     {
+        // Sekolah yang hanya memakai wajah tidak perlu halaman ini.
+        if (! CaraAbsenKios::untukPengguna()['kartu']) {
+            return redirect()->route('biometric.scan');
+        }
+
         return view('backend.attendance.card-scan', [
             'apiBase' => rtrim((string) config('services.absensi_api.public_url'), '/'),
         ]);

@@ -180,19 +180,32 @@
         </div>
     </div>
 
+    {{-- Hanya cara absen yang dipakai sekolah akun ini (App\Support\CaraAbsenKios).
+         Superadmin/dinas tidak terikat satu sekolah, jadi melihat semuanya.
+         Pendaftaran wajah ikut hilang bila sekolah tidak memakai wajah. --}}
+    @php($caraKios = \App\Support\CaraAbsenKios::untukPengguna())
+    @php($jumlahTab = (int) $caraKios['wajah'] + (int) $caraKios['kartu'] + (int) ($caraKios['wajah'] && auth()->user()?->can('view_face_enrollment')))
+    @if ($jumlahTab > 1)
     <nav class="jg-kios-tab" aria-label="Cara absen">
-        <a href="{{ route('biometric.scan') }}" class="{{ $aktif === 'wajah' ? 'aktif' : '' }}">
-            <i class="ki-outline ki-user-tick fs-4"></i>Wajah
-        </a>
-        <a href="{{ route('attendance-card.scan') }}" class="{{ $aktif === 'kartu' ? 'aktif' : '' }}">
-            <i class="ki-outline ki-scan-barcode fs-4"></i>Kartu
-        </a>
-        @can('view_face_enrollment')
-            <a href="{{ route('biometric.index') }}">
-                <i class="ki-outline ki-user-edit fs-4"></i>Pendaftaran
+        @if ($caraKios['wajah'])
+            <a href="{{ route('biometric.scan') }}" class="{{ $aktif === 'wajah' ? 'aktif' : '' }}">
+                <i class="ki-outline ki-user-tick fs-4"></i>Wajah
             </a>
-        @endcan
+        @endif
+        @if ($caraKios['kartu'])
+            <a href="{{ route('attendance-card.scan') }}" class="{{ $aktif === 'kartu' ? 'aktif' : '' }}">
+                <i class="ki-outline ki-scan-barcode fs-4"></i>Kartu
+            </a>
+        @endif
+        @if ($caraKios['wajah'])
+            @can('view_face_enrollment')
+                <a href="{{ route('biometric.index') }}">
+                    <i class="ki-outline ki-user-edit fs-4"></i>Pendaftaran
+                </a>
+            @endcan
+        @endif
     </nav>
+    @endif
 
     <div class="jg-kios-kanan">
         <div class="jg-kios-tema" role="group" aria-label="Tema tampilan">

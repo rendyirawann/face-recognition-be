@@ -153,7 +153,8 @@
                 {{-- Absensi wajah ditaruh PALING ATAS di bagian ini: itu yang
                      dibuka setiap hari, sementara pendaftaran wajah hanya
                      sekali per siswa. --}}
-                @if ($can('operate_face_kiosk'))
+                @php($caraKios = \App\Support\CaraAbsenKios::untukPengguna())
+                @if ($can('operate_face_kiosk') && $caraKios['wajah'])
                     <div class="menu-item">
                         <a class="menu-link {{ request()->routeIs('biometric.scan') ? 'active' : '' }}" href="{{ route('biometric.scan') }}">
                             <span class="menu-icon">
@@ -164,7 +165,7 @@
                     </div>
                 @endif
 
-                @if ($can('operate_face_kiosk'))
+                @if ($can('operate_face_kiosk') && $caraKios['kartu'])
                     <div class="menu-item">
                         <a class="menu-link {{ request()->routeIs('attendance-card.scan') ? 'active' : '' }}" href="{{ route('attendance-card.scan') }}">
                             <span class="menu-icon">
